@@ -63,6 +63,7 @@ internal enum class SetupAction {
 @Composable
 fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
+    val tileLabel = stringResource(R.string.tile_label)
     var index by rememberSaveable { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     val state = remember(resumes, refresh) { SetupState.read(context) }
@@ -92,7 +93,7 @@ fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
             SetupAction.TILE -> if (Build.VERSION.SDK_INT >= 33) {
                 context.getSystemService(StatusBarManager::class.java).requestAddTileService(
                     ComponentName(context, TalkTileService::class.java),
-                    context.getString(R.string.tile_label),
+                    tileLabel,
                     Icon.createWithResource(context, R.drawable.ic_talk),
                     context.mainExecutor,
                 ) { }
