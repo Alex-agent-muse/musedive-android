@@ -18,10 +18,19 @@ import kotlinx.serialization.json.jsonArray
 
 /** Port of MuseDive for iPhone's Tests/MuseVoiceTests.swift. */
 class MuseVoiceTest {
+    private val chat = java.util.UUID.randomUUID()
+    @Test fun dedicatedChatRequiresMatchingThread() {
+        assertNull(MuseChatAck.parse("""{"message_id":"m","is_thread":false,"session_id":"$chat"}""".encodeToByteArray(), chat))
+        assertNull(MuseChatAck.parse("""{"message_id":"m","is_thread":true,"session_id":"other"}""".encodeToByteArray(), chat))
+        assertNull(MuseChatRow.parse("""{"type":"event","session_id":"$chat","payload":{"session_id":"other"}}""", chat))
+        assertNull(MuseChatRow.parse("""{"type":"event","payload":{}}""", chat))
+    }
+
     @Test
     fun voiceNoteBodyCarriesA16kMonoWav() {
         val pcm = shortArrayOf(0, 1000, -1000, 32767, -32768, 7)
-        val json = MuseJson.parseObject(MuseVoiceNote.body("gadget-000000", pcm))!!
+        val json = MuseJson.parseObject(MuseVoiceNote.body(chat, "gadget-000000", pcm))!!
+        assertEquals(chat.toString(), json.string("session_id"))
         assertEquals("gadget-000000", json.string("node_id"))
         assertEquals("", json.string("message"))
         assertEquals("text", json.string("output_modality"))
@@ -44,7 +53,7 @@ class MuseVoiceTest {
         assertEquals(36 + pcm.size * 2, le.getInt(4))
         assertEquals(32767, le.getShort(44 + 6).toInt())
         assertEquals(-32768, le.getShort(44 + 8).toInt())
-        assertNotNull(MuseJson.parseObject(MuseVoiceNote.body("a\"b\\c", ShortArray(0))), "quotes still make valid JSON")
+        assertNotNull(MuseJson.parseObject(MuseVoiceNote.body(chat, "a\"b\\c", ShortArray(0))), "quotes still make valid JSON")
     }
 
     @Test

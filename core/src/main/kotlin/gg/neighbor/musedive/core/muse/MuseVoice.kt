@@ -6,6 +6,7 @@ package gg.neighbor.musedive.core.muse
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
+import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,7 +20,7 @@ object MuseVoiceNote {
     const val RATE = 16000
 
     /** The `/chat/stream` body. `mcu-wearable` asks for the short plain replies the SDK's voice gadgets get. */
-    fun body(nodeId: String, pcm16k: ShortArray): ByteArray {
+    fun body(chat: UUID, nodeId: String, pcm16k: ShortArray): ByteArray {
         val dataBytes = pcm16k.size * 2
         val wav = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
         wav.put("RIFF".encodeToByteArray()).putInt(36 + dataBytes)
@@ -34,6 +35,7 @@ object MuseVoiceNote {
             put("data_base64", JsonPrimitive(Base64.getEncoder().encodeToString(wav.array())))
         }
         val body = buildJsonObject {
+            put("session_id", JsonPrimitive(chat.toString()))
             put("node_id", JsonPrimitive(nodeId))
             put("message", JsonPrimitive(""))
             put("output_modality", JsonPrimitive("text"))
@@ -47,9 +49,10 @@ object MuseVoiceNote {
 /** Muse's answer to the note: the note's own message id, and the message it continues. */
 data class MuseChatAck(val noteId: String, val parentId: String) {
     companion object {
-        fun parse(data: ByteArray): MuseChatAck? {
+        fun parse(data: ByteArray, chat: UUID? = null): MuseChatAck? {
             val root = MuseJson.parseObject(data) ?: return null
             val fields = root.obj("result") ?: root
+            if (chat != null && (fields.boolean("is_thread") != true || fields.string("session_id") != chat.toString())) return null
             val id = fields.string("message_id")?.takeIf { it.isNotEmpty() } ?: return null
             return MuseChatAck(id, fields.string("reply_to_message_id") ?: "")
         }
@@ -65,10 +68,14 @@ data class MuseChatRow(
     val ready: Boolean = true,
 ) {
     companion object {
-        fun parse(line: String): MuseChatRow? {
+        fun parse(line: String, chat: UUID? = null): MuseChatRow? {
             val root = MuseJson.parseObject(line) ?: return null
             if (root.string("type") != "event") return null
             val fields = root.obj("payload") ?: root
+            if (chat != null) {
+                val ids = listOfNotNull(root["session_id"], fields["session_id"])
+                if (ids.isEmpty() || ids.any { it != JsonPrimitive(chat.toString()) }) return null
+            }
             // The event's name sits beside the payload (as the SDK reads it); some rows carry it inside.
             return MuseChatRow(
                 event = root.string("event") ?: root.string("event_name")

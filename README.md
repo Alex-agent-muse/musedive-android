@@ -58,6 +58,8 @@ Press the talk button, speak, and Muse acts on the phone; the screen you are on 
 you get "Muse" with its last answer, or "Done ✓". **Details** shows each setup item, the pairing, the last
 commands (name, result and how long each took; never screen text) and the list of apps MuseDive must never read or touch.
 
+New voice requests share one dedicated Muse side chat on this installation. Restarting the app or reconnecting keeps the same chat. Clearing app data or reinstalling starts a new one. Existing main chat messages stay where they are.
+
 ## Pair with Muse
 
 **Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file.

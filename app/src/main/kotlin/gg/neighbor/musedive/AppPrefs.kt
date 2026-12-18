@@ -4,6 +4,7 @@
 package gg.neighbor.musedive
 
 import android.content.Context
+import java.util.UUID
 import gg.neighbor.musedive.core.command.OwnerPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,17 @@ import kotlinx.coroutines.flow.asStateFlow
 /** The owner's choices. Nothing secret lives here (pairing tokens are in [gg.neighbor.musedive.link.PairingStore]). */
 class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    // Persist before sending the first note so a process restart cannot split the conversation.
+    @Synchronized
+    fun voiceChat(): UUID? {
+        val key = "voice_side_chat"
+        val saved = prefs.getString(key, null)
+        if (saved != null) return runCatching { UUID.fromString(saved) }.getOrNull()
+            ?.takeIf { it.version() == 4 && it.variant() == 2 && it.toString() == saved }
+        val id = UUID.randomUUID()
+        return id.takeIf { prefs.edit().putString(key, id.toString()).commit() }
+    }
 
     private val resident = MutableStateFlow(prefs.getBoolean("resident", true))
     val showAvatar = resident.asStateFlow()

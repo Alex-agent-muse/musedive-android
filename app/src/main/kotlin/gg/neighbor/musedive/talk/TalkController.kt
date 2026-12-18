@@ -15,7 +15,6 @@ import gg.neighbor.musedive.core.cue.TalkPhase
 import gg.neighbor.musedive.core.cue.TalkPress
 import gg.neighbor.musedive.core.link.GadgetSession
 import gg.neighbor.musedive.core.link.VoiceTurn
-import gg.neighbor.musedive.core.muse.MuseVoiceNote
 import gg.neighbor.musedive.cue.Tones
 import gg.neighbor.musedive.museDive
 import java.util.concurrent.atomic.AtomicInteger
@@ -82,6 +81,7 @@ class TalkController(
         }
         val node = nodeId()
         if (live == null || node == null) return tell(R.string.talk_not_connected)
+        val chat = context.museDive.prefs.voiceChat() ?: return tell(R.string.talk_failed)
         audio.requestAudioFocus(listenFocus)
         Tones.listen()
         status.talk.value = TalkPhase.LISTENING
@@ -102,7 +102,7 @@ class TalkController(
                 if (turns.get() == id) status.talk.value = TalkPhase.ANSWERING
                 scope.launch { speaker.speak(text) }
             },
-        ).run(MuseVoiceNote.body(node, note.pcm))
+        ).run(chat, node, note.pcm)
         if (outcome is VoiceTurn.Outcome.Failed) tell(R.string.talk_failed)
         // Let the last reply be heard to the end before the turn is over.
         delay(SPEECH_START_MS)

@@ -8,6 +8,9 @@ import gg.neighbor.musedive.core.muse.MuseChatRow
 import gg.neighbor.musedive.core.muse.MuseChatTurn
 import gg.neighbor.musedive.core.muse.MuseHeader
 import gg.neighbor.musedive.core.muse.MuseServiceFrame.Payload
+import gg.neighbor.musedive.core.muse.MuseVoiceNote
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -38,30 +41,55 @@ class VoiceTurn(
     @Volatile private var subscribed = true
     @Volatile private var lastReplyAt: Long? = null
 
-    /** `body` is [gg.neighbor.musedive.core.muse.MuseVoiceNote.body]. */
-    suspend fun run(body: ByteArray): Outcome {
-        val subscription = session.openStream("POST", "/chat/subscribe", "{}".encodeToByteArray(), headers("application/x-ndjson")) { frame ->
+    private class Subscription(val id: Long, val status: CompletableDeferred<Int>)
+
+    private suspend fun subscribe(chat: UUID): Subscription? {
+        val status = CompletableDeferred<Int>()
+        val data = """{"session_id":"$chat"}""".encodeToByteArray()
+        subscribed = true
+        val id = session.openStream("POST", "/chat/subscribe", data, headers("application/x-ndjson")) { frame ->
             synchronized(this) {
                 when (val p = frame.payload) {
                     is Payload.Response -> {
-                        if (p.response.status !in 200..299) subscribed = false
-                        take(p.response.body)
-                        if (p.response.endBody) subscribed = false
+                        if (p.response.status in 200..299) take(p.response.body, chat)
+                        subscribed = p.response.status in 200..299 && !p.response.endBody
+                        status.complete(p.response.status)
                     }
                     is Payload.Body -> {
-                        take(p.chunk.data)
+                        if (subscribed) take(p.chunk.data, chat)
                         if (p.chunk.endBody) subscribed = false
                     }
-                    is Payload.Reset -> subscribed = false
+                    is Payload.Reset -> {
+                        subscribed = false
+                        status.complete(0)
+                    }
                     is Payload.Request, null -> Unit
                 }
             }
-        } ?: return Outcome.Failed(Failure.SUBSCRIBE)
+        } ?: return null
+        return Subscription(id, status)
+    }
+
+    suspend fun run(chat: UUID, nodeId: String, pcm: ShortArray): Outcome {
+        require(chat.version() == 4 && chat.variant() == 2)
+        var subscription = subscribe(chat) ?: return Outcome.Failed(Failure.SUBSCRIBE)
         try {
+            val status = withTimeoutOrNull(ACK_TIMEOUT_MS) { subscription.status.await() } ?: 0
+            val fresh = status == 404
+            if (!fresh && !subscribed) return Outcome.Failed(Failure.SUBSCRIBE, status)
+            if (!fresh && status !in 200..299) return Outcome.Failed(Failure.SUBSCRIBE, status)
+            val body = MuseVoiceNote.body(chat, nodeId, pcm)
             val reply = session.request("POST", "/chat/stream", body, headers = headers("application/json"), timeoutMs = ACK_TIMEOUT_MS)
                 ?: return Outcome.Failed(Failure.NO_ANSWER)
-            val ack = MuseChatAck.parse(reply.body)
+            val ack = MuseChatAck.parse(reply.body, chat)
             if (reply.status !in 200..299 || ack == null) return Outcome.Failed(Failure.REFUSED, reply.status)
+            // Muse creates an unknown side chat on the first note. Retry only the subscription.
+            if (fresh) {
+                session.closeStream(subscription.id, "new side chat")
+                subscription = subscribe(chat) ?: return Outcome.Failed(Failure.SUBSCRIBE)
+                val reopened = withTimeoutOrNull(ACK_TIMEOUT_MS) { subscription.status.await() } ?: 0
+                if (reopened !in 200..299) return Outcome.Failed(Failure.SUBSCRIBE, reopened)
+            }
             synchronized(this) {
                 val early = turn.acknowledged(ack)
                 showHeard()
@@ -80,18 +108,18 @@ class VoiceTurn(
             val count = synchronized(this) { turn.replies.size }
             return if (count == 0) Outcome.NoReply else Outcome.Replied(count)
         } finally {
-            session.closeStream(subscription, "turn over")
+            session.closeStream(subscription.id, "turn over")
         }
     }
 
-    private fun take(data: ByteArray) {
+    private fun take(data: ByteArray, chat: UUID) {
         pending.write(data)
         var bytes = pending.toByteArray()
         var newline = bytes.indexOf('\n'.code.toByte())
         while (newline >= 0) {
             val line = bytes.copyOfRange(0, newline).decodeToString()
             bytes = bytes.copyOfRange(newline + 1, bytes.size)
-            MuseChatRow.parse(line)?.let { row -> turn.accept(row)?.let(::reply) }
+            MuseChatRow.parse(line, chat)?.let { row -> turn.accept(row)?.let(::reply) }
             showHeard()
             newline = bytes.indexOf('\n'.code.toByte())
         }

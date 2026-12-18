@@ -351,8 +351,11 @@ Android only lets a foreground service use the microphone if it was started whil
 2. `AudioRecord`, `VOICE_RECOGNITION` source, 16 kHz mono PCM16; the first 300 ms are dropped so the start tone is
    not sent (iOS drops 0.4 s). `VoiceEndDetector` ends the note after 1.2 s of quiet following speech, or at 20 s;
    its speech level (700) is retuned on the emulator and listed as a tunable.
-3. Same session: `/chat/subscribe` first, then `/chat/stream` with `MuseVoiceNote.body(nodeId, pcm)`; `MuseChatTurn`
-   picks this turn's replies; "heard" text goes into the notification.
+3. The first voice turn saves a random UUID v4 in app preferences. All triggers reuse it as the
+   `session_id` of both `/chat/subscribe` and `/chat/stream`, across reconnects and restarts.
+   On a 404 the first note creates the side chat, then only the subscription is retried.
+   An acknowledgement must confirm the same thread. Only events for that thread can be spoken.
+   There is no unscoped retry. Clearing app data or reinstalling loses the identifier.
 4. Each finished reply is spoken with `TextToSpeech` (Japanese voice when the text contains kana/kanji, else the
    device locale; markdown stripped with `FinishNotice.message` rules) with `GAIN_TRANSIENT_MAY_DUCK`.
 5. The turn ends 4 s after the last reply or 60 s without one (`replyTimeout`, `settleAfterReply`). Muse's
