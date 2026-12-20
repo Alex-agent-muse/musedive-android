@@ -69,6 +69,24 @@ class SetupShots {
 
     @Test fun pairing() = compose.shoot("pairing") { PairingScreen {} }
 
+    @Test fun noMacHelp() = checkHelp("No Mac? Advanced setup", "Revoke")
+
+    @Config(qualifiers = "+ja")
+    @Test fun noMacHelpJa() = checkHelp("Mac がない場合（上級者向け）", "解除")
+
+    private fun checkHelp(label: String, cleanup: String) {
+        compose.shoot("pairing_" + cleanup) { PairingScreen {} }
+        val help = compose.onNodeWithText(label)
+        val details = compose.onNodeWithText("SSH", substring = true)
+        details.assertDoesNotExist()
+        help.assertIsDisplayed().performClick()
+        details.assertIsDisplayed()
+        compose.onNodeWithText("ADB", substring = true).assertExists()
+        compose.onNodeWithText(cleanup, substring = true).assertExists()
+        help.performClick()
+        details.assertDoesNotExist()
+    }
+
     @Test fun skippedEssentials() {
         compose.shoot("setup_skipped") { SetupPage(Step.START, initial.copy(agreed = true)) {} }
         compose.onNodeWithText("Start").assertDoesNotExist()

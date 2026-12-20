@@ -14,7 +14,7 @@ import gg.neighbor.musedive.talk.TalkActivity
 import gg.neighbor.musedive.talk.TalkTrigger
 
 /**
- * MuseDive's hands and eyes on Android. It only time-stamps events (for the settle wait) and answers the
+ * MuseDive's hands and eyes on Android. It watches for payment windows, times the settle wait and answers the
  * accessibility button; reading and acting happen in [AccessibilityPhone] when a Muse command asks for it.
  */
 class PilotAccessibilityService : AccessibilityService() {
@@ -31,6 +31,7 @@ class PilotAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        PaymentStop.dismiss(this)
         current = this
         companionFace?.stop()
         companionFace = MuseCompanion(this).also { it.start() }
@@ -49,6 +50,12 @@ class PilotAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         lastEventMs = SystemClock.uptimeMillis()
+        if (current !== this || event == null || !PaymentStop.matches(event.eventType, event.packageName)) return
+        // Preserve shouldRun so the owner can restart the link by re-enabling accessibility.
+        disableSelf()
+        clear()
+        stopService(Intent(this, MuseLinkService::class.java))
+        runCatching { PaymentStop.remind(this) }
     }
 
     override fun onInterrupt() = cursor.clear()

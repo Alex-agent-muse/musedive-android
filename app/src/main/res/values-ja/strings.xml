@@ -70,7 +70,7 @@
     <string name="step_battery_title">裏でも動き続けるようにする</string>
     <string name="step_battery_body">画面を消しても接続を保つには、一覧を「すべてのアプリ」に切り替えて MuseDive を選び、「最適化しない」または「制限なし」にします。電池の消費が増えることがあります。</string>
     <string name="step_pair_title">Muse とペアリング</string>
-    <string name="step_pair_body">このスマホの Muse を使う場合は初回だけ Mac を使います。別の端末の Muse とも接続できます。</string>
+    <string name="step_pair_body">Mac で中継する方法、別の端末の Muse とつなぐ方法、Mac がない場合の案内があります。</string>
     <string name="step_button_title">MUSEの使い方</string>
     <string name="step_button_body">タップで話す、長押しで非表示。左右の端までドラッグすると顔だけが残り、タップで戻ります。クイック設定の「MUSE」で表示を切り替えられます。</string>
     <string name="add_tile">クイック設定にタイルを追加</string>
@@ -126,6 +126,8 @@
     <string name="pair_error_network">Muse につながりませんでした。接続を確かめてもう一度どうぞ。</string>
     <string name="mac_title">このスマホの Muse とつなぐ</string>
     <string name="mac_body">初回だけ、信頼できる Mac と USB でつなぎます。USB デバッグをオンにして Mac を許可し、Mac で MuseDive の中継を起動します。SDK トークンをコピーして「貼り付けて開始」を押してください。</string>
+    <string name="no_mac_title">Mac がない場合（上級者向け）</string>
+    <string name="no_mac_body">SSH と ADB で Mac なしで接続できたという報告が 1 件あります。開発側では未検証です。\n\nまず Muse に「必要な機器と権限、操作の内容を教えて。私が許可するまで実行しないで」と聞いてください。\n\n端末を広く操作できるため、自分の機器だけで試し、鍵やトークンはチャットに貼らないでください。失敗時も一時的な許可を解除し、デバッグをオフにしてください。</string>
     <string name="mac_other">別の端末の Muse を使う</string>
     <string name="mac_start">Mac 経由で開始</string>
     <string name="mac_wait">Mac の中継を待っています。USB をつないだまま、自分の Mac にだけ USB デバッグを許可してください。</string>
@@ -152,4 +154,6 @@
     <string name="setup_restricted_title">スイッチが押せないとき</string>
     <string name="setup_denied">確認画面が出ないときは、アプリ情報で権限や通知を確認してください。</string>
     <string name="setup_pair_action">ペアリング方法を選ぶ</string>
+    <string name="payment_stop_title">PayPayのためMuseDiveを停止しました</string>
+    <string name="payment_stop_body">決済後にここをタップし、ユーザー補助でMuseDiveをオンにしてください。</string>
 </resources>

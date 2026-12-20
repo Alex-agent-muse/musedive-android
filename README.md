@@ -8,7 +8,7 @@ the on-screen text, taps, swipes, types (Japanese and emoji included) and opens 
 
 **[Get MuseDive for Android on GitHub Releases](https://github.com/notef-neighbor/musedive-android/releases)** · [Design](docs/DESIGN.md) · [Tools](docs/API-REFERENCE.md)
 
-This independent community project requires your own Muse. No ESP32 board is needed. To pair with Muse on the same phone, use a trusted Mac and USB cable once. See [Pair with Muse](#pair-with-muse). The app is under development. Check the active screen before asking Muse to perform sensitive actions.
+This independent community project requires your own Muse. No ESP32 board is needed. Our tested same-phone setup uses a Mac and USB once. See below for a community report about pairing without a Mac. See [Pair with Muse](#pair-with-muse). The app is under development. Check the active screen before asking Muse to perform sensitive actions.
 
 **Privacy.** When requested, screen content, screenshots and voice input can be sent to your Muse on Meta's servers. The latest uploaded screen image stays in your Muse until replaced. Exclude sensitive apps in Details. Pause in the notification or disable MuseDive in Android accessibility settings to stop control. Keep pairing files and SDK tokens private.
 
@@ -60,11 +60,25 @@ commands (name, result and how long each took; never screen text) and the list o
 
 New voice requests share one dedicated Muse side chat on this installation. Restarting the app or reconnecting keeps the same chat. Clearing app data or reinstalling starts a new one. Existing main chat messages stay where they are.
 
+**PayPay** — When MuseDive detects a PayPay window, it turns off its own accessibility service and stops the link. If PayPay still shows a restriction, reopen it. After payment, tap the notification or go to Settings → Accessibility → MuseDive to turn it back on.
+
 ## Pair with Muse
 
 **Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file.
 
-**Pairing file (works today).** The pairing script lives in MuseDive for iPhone's repository,
+### No Mac? Ask Muse about your setup (advanced)
+
+One user reported pairing without a Mac after giving Muse SSH and Android Debug Bridge (ADB) access. We have not reproduced this. The host, connection method and commands are unknown. This is not a built-in pairing mode or a confirmed phone-only setup.
+
+Start by asking Muse **without granting access**:
+
+> Can you help me pair MuseDive on Android without a Mac? First explain what devices and permissions you need, what each command does, and how to revoke access. Wait for my approval before making changes.
+
+SSH and ADB can give broad control over a computer and phone. Only use devices you control. Review each step, keep debugging off the public internet and never paste private keys, SDK tokens or pairing files into chat. Verify the linked Muse in MuseDive. Even if setup fails, revoke temporary SSH access, remove ADB authorizations and turn off any debugging you enabled.
+
+### Pairing file
+
+The pairing script lives in MuseDive for iPhone's repository,
 [github.com/notef-neighbor/musedive-iphone](https://github.com/notef-neighbor/musedive-iphone). It needs a Mac
 with Bluetooth and `swiftc` (Xcode or the Xcode Command Line Tools: `xcode-select --install`). In a clone of that
 repository:

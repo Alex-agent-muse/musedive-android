@@ -281,7 +281,7 @@ core's `PhoneActions` interface, so it is tested with fakes.
 ### 7.1 Configuration (`res/xml/accessibility_service_config.xml`)
 
 - Events: `typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged|typeViewScrolled|typeViewFocused`,
-  `notificationTimeout` 100 ms. Events are only counted and time-stamped for settling; their text is not read.
+  `notificationTimeout` 100 ms. Events time the settle wait. A PayPay window-state event triggers disableSelf() and stops the link. Event text is never read.
 - Flags: `flagRetrieveInteractiveWindows`, `flagIncludeNotImportantViews`, `flagRequestAccessibilityButton`,
   `flagInputMethodEditor` (API 33). Capabilities: `canRetrieveWindowContent`, `canPerformGestures`,
   `canTakeScreenshot` (API 30). `isAccessibilityTool="false"` (MuseDive is not an assistive tool for disabilities,

@@ -179,6 +179,13 @@ private fun BluetoothPairing(): Boolean {
             useMac = !useMac
             problem = null
         }) { Text(stringResource(if (useMac) R.string.mac_other else R.string.mac_title)) }
+        if (useMac) {
+            var expanded by remember { mutableStateOf(false) }
+            Key(onClick = { expanded = !expanded }) { Text(stringResource(R.string.no_mac_title)) }
+            if (expanded) {
+                Text(stringResource(R.string.no_mac_body), modifier = Modifier.padding(vertical = 12.dp))
+            }
+        }
         if (useMac && paired) {
             Text(stringResource(R.string.mac_existing))
             return false
