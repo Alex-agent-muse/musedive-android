@@ -23,9 +23,11 @@ class PlanExecutorTest {
 
     @Test
     fun homeAndOpenCheckThemselves() = runTest {
+        val start = clock.now
         val report = run("ADVPILOT 1\nHOME\nOPEN Nope | Chrome\nEND")
         assertEquals(Outcome.VERIFIED, report.outcome)
         assertEquals(listOf("com.android.chrome"), phone.launched)
+        assertEquals(500L, clock.now - start)
         assertEquals(Reason.APP_NOT_FOUND, run("ADVPILOT 1\nOPEN Nope\nEND").reason)
     }
 

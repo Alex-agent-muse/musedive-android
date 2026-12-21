@@ -54,8 +54,8 @@ class TextTyper(private val phone: PhoneActions, private val clock: Clock) {
     /** Fields update a moment after the action; read a few times before calling it a mismatch. */
     private suspend fun readBack(field: TextField, method: TypeMethod, edit: TextInsert.Edit, text: String): TextField? {
         var last: TextField? = null
-        repeat(VERIFY_READS) {
-            clock.sleep(VERIFY_GAP_MS)
+        repeat(VERIFY_READS + 1) { attempt ->
+            if (attempt > 0) clock.sleep(VERIFY_GAP_MS)
             last = phone.reread(field) ?: return last
             if (TextInsert.committed(method, edit, text, last)) return last
         }
@@ -65,7 +65,7 @@ class TextTyper(private val phone: PhoneActions, private val clock: Clock) {
     companion object {
         const val FOCUS_WAIT_MS = 1_000L
         const val POLL_MS = 100L
-        /** 3 reads 120 ms apart: enough for a field's change to reach the accessibility tree on the emulator. */
+        /** An immediate read and 3 retries 120 ms apart: enough for a field's change to reach the accessibility tree on the emulator. */
         const val VERIFY_READS = 3
         const val VERIFY_GAP_MS = 120L
     }

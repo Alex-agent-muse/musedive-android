@@ -66,7 +66,7 @@ internal class TypeCommand(
                     error = "enter failed after the text was committed: do not type the text again; tap the send button instead")
             }
         }
-        return results.finish(start, before, fields)
+        return results.finish(start, before, fields, verified = p.flag("enter") != true)
     }
 
     private fun withStage(result: JsonObject, stage: String): JsonObject {

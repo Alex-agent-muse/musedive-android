@@ -20,11 +20,12 @@ import kotlinx.coroutines.withContext
 suspend fun PairingCheck.verify(record: MusePairingRecord): PairingCheck.Result =
     verify(record, BuildConfig.VERSION_NAME, OkHttpMuseHttp())
 
-/** Imports the Mac pairing script's `muse-pairing.json` picked with the system file picker (DESIGN.md 10.1). */
+/** QR codes and local files must pass the same host and registration checks. */
 object PairingImport {
     sealed class Result {
         data class Paired(val vmName: String) : Result()
         data class Rejected(val reason: PairingFile.Reason) : Result()
+        data object Storage : Result()
         data object Unreadable : Result()
         data object AuthFailed : Result()
         data object NoNetwork : Result()
@@ -36,6 +37,10 @@ object PairingImport {
                 context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(PairingFile.MAX_BYTES + 1) }
             }.getOrNull()
         } ?: return Result.Unreadable
+        return importBytes(context, bytes)
+    }
+
+    suspend fun importBytes(context: Context, bytes: ByteArray, newOnly: Boolean = false): Result {
         val record = when (val parsed = PairingFile.parse(bytes)) {
             is PairingFile.Result.Ok -> parsed.record
             is PairingFile.Result.Rejected -> return Result.Rejected(parsed.reason)
@@ -43,7 +48,20 @@ object PairingImport {
         val checked = PairingCheck.verify(record)
         // A refresh during the check already invalidated the file's tokens: keep the new ones even if the check failed.
         (if (checked is PairingCheck.Result.Ok) checked.record else checked.rotated)?.let {
-            context.museDive.pairing.save(it)
+            val store = context.museDive.pairing
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    if (newOnly) store.saveNew(it) else {
+                        store.save(it)
+                        true
+                    }
+                } catch (_: java.security.GeneralSecurityException) {
+                    false
+                } catch (_: java.security.ProviderException) {
+                    false
+                }
+            }
+            if (!saved) return Result.Storage
             MuseLinkService.instance?.restartLink()
         }
         return when (checked) {

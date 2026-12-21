@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.asStateFlow
 class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    var setupStep: String?
+        get() = prefs.getString("setup_step", null)
+        set(value) = prefs.edit().putString("setup_step", value).apply()
+
     // Persist before sending the first note so a process restart cannot split the conversation.
     @Synchronized
     fun voiceChat(): UUID? {

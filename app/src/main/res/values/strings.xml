@@ -70,7 +70,7 @@
     <string name="step_battery_title">Keep running in the background</string>
     <string name="step_battery_body">To stay connected while the screen is off, switch the list to “All apps”, choose MuseDive, then select “Don\'t optimise” or “Unrestricted”. This may use more battery.</string>
     <string name="step_pair_title">Pair with Muse</string>
-    <string name="step_pair_body">Choose the Mac relay, pair with Muse on another device, or see advanced options for setup without a Mac.</string>
+    <string name="step_pair_body">Choose Mac or Windows to scan a Muse Pair QR code. USB, Bluetooth and file import are also available.</string>
     <string name="step_button_title">Your Muse avatar</string>
     <string name="step_button_body">Tap Muse to talk. Hold to hide. Drag to either edge to tuck Muse away, then tap the face to bring it back. Use the MUSE Quick Settings tile to show or hide the avatar.</string>
     <string name="add_tile">Add Quick Settings tile</string>
@@ -156,4 +156,11 @@
     <string name="setup_pair_action">Choose how to pair</string>
     <string name="payment_stop_title">MuseDive stopped for PayPay</string>
     <string name="payment_stop_body">After payment, tap here and turn MuseDive back on in Accessibility.</string>
+    <string name="qr_choose">Which computer will you use for Muse Pair?</string>
+    <string name="qr_other">USB, Bluetooth or pairing file</string>
+    <string name="qr_download">On your %1$s, open this address and run Muse Pair with Bluetooth on.</string>
+    <string name="qr_link">Enter your SDK token in Muse Pair on your computer. In Muse, open Settings → Devices and add the device shown by Muse Pair.</string>
+    <string name="qr_private">Scan only the code on your own computer. It contains account credentials. Do not share it or take a screenshot.</string>
+    <string name="qr_scan">Scan QR code</string>
+    <string name="qr_error">Scanner unavailable. Check Google Play services and your connection, or go back and choose USB, Bluetooth or a file.</string>
 </resources>

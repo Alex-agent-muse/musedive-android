@@ -67,7 +67,7 @@ private fun Root(resumes: Int) {
     val paired by context.museDive.pairing.paired.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
     val setup = remember(resumes, refresh) { SetupState.read(context) }.copy(paired = paired)
-    var screen by rememberSaveable { mutableStateOf(if (setup.essentials) Screen.HOME else Screen.SETUP) }
+    var screen by rememberSaveable { mutableStateOf(if (setup.essentials && context.museDive.prefs.setupStep == null) Screen.HOME else Screen.SETUP) }
     var returnTo by rememberSaveable { mutableStateOf(Screen.HOME) }
     BackHandler(enabled = screen == Screen.DETAILS || screen == Screen.PAIRING) {
         screen = if (screen == Screen.PAIRING) returnTo else Screen.HOME
@@ -79,6 +79,7 @@ private fun Root(resumes: Int) {
     when (screen) {
         Screen.SETUP -> holder.SaveableStateProvider("guide") {
             Onboarding(resumes, onPair = openPair, onDone = {
+                context.museDive.prefs.setupStep = null
                 holder.removeState("guide")
                 refresh++
                 screen = Screen.HOME

@@ -64,19 +64,26 @@ internal enum class SetupAction {
 fun Onboarding(resumes: Int, onPair: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val tileLabel = stringResource(R.string.tile_label)
-    var index by rememberSaveable { mutableIntStateOf(0) }
+    val prefs = context.museDive.prefs
+    var index by rememberSaveable {
+        mutableIntStateOf(Step.entries.firstOrNull { it.name == prefs.setupStep }?.ordinal ?: 0)
+    }
+    fun move(to: Int) {
+        index = to.coerceIn(0, Step.entries.lastIndex)
+        prefs.setupStep = Step.entries[index].name
+    }
     var refresh by remember { mutableIntStateOf(0) }
     val state = remember(resumes, refresh) { SetupState.read(context) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
-    BackHandler(index > 0) { index-- }
+    BackHandler(index > 0) { move(if (state.agreed) index - 1 else 0) }
     SetupPage(Step.entries[index], state) { action ->
         when (action) {
-            SetupAction.BACK -> index = if (state.agreed) index - 1 else 0
-            SetupAction.NEXT -> index++
+            SetupAction.BACK -> move(if (state.agreed) index - 1 else 0)
+            SetupAction.NEXT -> move(index + 1)
             SetupAction.AGREE -> {
                 context.museDive.prefs.setAgreed(true)
                 refresh++
-                index = Step.ACCESSIBILITY.ordinal
+                move(Step.ACCESSIBILITY.ordinal)
             }
             SetupAction.DECLINE -> {
                 val app = context.museDive

@@ -70,7 +70,7 @@
     <string name="step_battery_title">裏でも動き続けるようにする</string>
     <string name="step_battery_body">画面を消しても接続を保つには、一覧を「すべてのアプリ」に切り替えて MuseDive を選び、「最適化しない」または「制限なし」にします。電池の消費が増えることがあります。</string>
     <string name="step_pair_title">Muse とペアリング</string>
-    <string name="step_pair_body">Mac で中継する方法、別の端末の Muse とつなぐ方法、Mac がない場合の案内があります。</string>
+    <string name="step_pair_body">Mac または Windows を選び、Muse Pair の QR コードを読み取ります。USB・Bluetooth・ファイルでも接続できます。</string>
     <string name="step_button_title">MUSEの使い方</string>
     <string name="step_button_body">タップで話す、長押しで非表示。左右の端までドラッグすると顔だけが残り、タップで戻ります。クイック設定の「MUSE」で表示を切り替えられます。</string>
     <string name="add_tile">クイック設定にタイルを追加</string>
@@ -156,4 +156,11 @@
     <string name="setup_pair_action">ペアリング方法を選ぶ</string>
     <string name="payment_stop_title">PayPayのためMuseDiveを停止しました</string>
     <string name="payment_stop_body">決済後にここをタップし、ユーザー補助でMuseDiveをオンにしてください。</string>
+    <string name="qr_choose">Muse Pair を使うパソコンを選んでください。</string>
+    <string name="qr_other">USB・Bluetooth・ファイルで接続</string>
+    <string name="qr_download">%1$s で次のアドレスを開き、Bluetooth をオンにして Muse Pair を起動します。</string>
+    <string name="qr_link">パソコンの Muse Pair に SDK トークンを入力します。Muse アプリの「設定 → デバイス」で、Muse Pair に表示された名前の端末を追加してください。</string>
+    <string name="qr_private">自分のパソコンに表示されたコードだけを読み取ってください。認証情報が含まれるため、共有やスクリーンショットは避けてください。</string>
+    <string name="qr_scan">QR コードを読み取る</string>
+    <string name="qr_error">読み取れませんでした。Google Play 開発者サービスと通信を確認するか、戻って USB・Bluetooth・ファイルを選んでください。</string>
 </resources>

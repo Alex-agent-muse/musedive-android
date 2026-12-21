@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 
 
 @Composable
-fun PairingScreen(onBack: () -> Unit) {
+internal fun ManualPairing(onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -91,8 +91,9 @@ fun PairingScreen(onBack: () -> Unit) {
     }
 }
 
-private fun importText(result: PairingImport.Result) = when (result) {
+internal fun importText(result: PairingImport.Result) = when (result) {
     is PairingImport.Result.Paired -> R.string.pair_ok
+    PairingImport.Result.Storage -> R.string.mac_storage
     PairingImport.Result.Unreadable -> R.string.pair_error_unreadable
     PairingImport.Result.AuthFailed -> R.string.pair_error_auth
     PairingImport.Result.NoNetwork -> R.string.pair_error_network
@@ -179,13 +180,6 @@ private fun BluetoothPairing(): Boolean {
             useMac = !useMac
             problem = null
         }) { Text(stringResource(if (useMac) R.string.mac_other else R.string.mac_title)) }
-        if (useMac) {
-            var expanded by remember { mutableStateOf(false) }
-            Key(onClick = { expanded = !expanded }) { Text(stringResource(R.string.no_mac_title)) }
-            if (expanded) {
-                Text(stringResource(R.string.no_mac_body), modifier = Modifier.padding(vertical = 12.dp))
-            }
-        }
         if (useMac && paired) {
             Text(stringResource(R.string.mac_existing))
             return false

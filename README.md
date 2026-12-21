@@ -64,6 +64,14 @@ New voice requests share one dedicated Muse side chat on this installation. Rest
 
 ## Pair with Muse
 
+### Muse Pair QR (0.1.2+)
+
+1. Choose Mac or Windows in MuseDive. On your computer open Muse Pair for [Mac](https://museearth.ai/download/muse-pair) or [Windows](https://museearth.ai/download/muse-pair-windows) with Bluetooth enabled.
+2. Enter your [SDK token](https://gadgets.muse.ai/settings/sdk-tokens) in Muse Pair. In Muse → Settings → Devices, add the device shown by Muse Pair.
+3. Scan the private code in MuseDive with Google Play services. Never share or capture it. Android hardware verification is pending.
+
+For the following methods choose **USB, Bluetooth or pairing file**.
+
 **Muse on this phone.** Connect the phone to a trusted Mac by USB for the first setup. Follow the [Mac relay instructions](mac-relay/README.md) to register through Muse on this phone without transferring a pairing file.
 
 ### No Mac? Ask Muse about your setup (advanced)

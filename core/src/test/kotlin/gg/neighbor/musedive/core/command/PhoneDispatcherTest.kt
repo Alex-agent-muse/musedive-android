@@ -37,6 +37,16 @@ class PhoneDispatcherTest {
     private fun JsonObject.error() = this["error"]?.jsonPrimitive?.content
     private fun JsonObject.payload() = this["payload"]!!.jsonObject
 
+    @Test fun verifiedActionsSkipTheFirstChangeTimeout() = runTest {
+        val start = clock.now
+        assertTrue(dispatcher.handle("phone.open", params("name" to "Chrome")).ok())
+        assertEquals(250L, clock.now - start)
+        phone.field = TextField("", -1, -1)
+        val typing = clock.now
+        assertTrue(dispatcher.handle("phone.type", params("text" to "Hello")).ok())
+        assertTrue(clock.now - typing <= 250L)
+    }
+
     @Test
     fun tapByLabelClicksTheNodeAndReturnsTheNewScreen() = runTest {
         phone.show("Next" to (200.0 to 500.0))

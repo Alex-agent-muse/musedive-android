@@ -82,7 +82,7 @@ class PlanExecutor(
             Step.Back -> stroke { phone.global(GlobalAction.BACK) }
             is Step.Scroll -> stroke { scroll(step.direction) }
             is Step.Wait -> clock.sleep(minOf((step.seconds * 1000).toLong(), remaining()))
-            is Step.Type -> act {
+            is Step.Type -> act(verified = true) {
                 val field = typer.focused() ?: throw Stop(Reason.INPUT_FAILED)
                 typer.type(field, step.text, TypeMethod.chain(null, phone.readiness().imeAccess)!!, clear = false).committed
             }
@@ -94,9 +94,9 @@ class PlanExecutor(
     }
 
     private suspend fun home() {
+        val start = clock.nowMs()
         if (!phone.global(GlobalAction.HOME)) throw Stop(Reason.INPUT_FAILED)
-        settle()
-        waitFor(tuning.loadMs) { it.packageName in phone.homePackages() } ?: throw Stop(Reason.HOME_NOT_REACHED)
+        verifyWindow(start, tuning.loadMs, Reason.HOME_NOT_REACHED, phone.homePackages()::contains)
         confirmed()
     }
 
@@ -105,9 +105,9 @@ class PlanExecutor(
         val app = names.firstNotNullOfOrNull { (AppMatcher.match(apps, it) as? AppMatcher.Result.Found)?.app }
             ?: throw Stop(Reason.APP_NOT_FOUND)
         if (app.packageName in owner().blockedPackages) throw Stop(Reason.POLICY)
+        val start = clock.nowMs()
         if (!phone.launch(app)) throw Stop(Reason.APP_NOT_OPENED)
-        waitFor(tuning.openMs) { it.packageName == app.packageName } ?: throw Stop(Reason.APP_NOT_OPENED)
-        settle()
+        verifyWindow(start, tuning.openMs, Reason.APP_NOT_OPENED) { it == app.packageName }
         confirmed()
     }
 
@@ -145,11 +145,11 @@ class PlanExecutor(
         unchecked = true
     }
 
-    private suspend fun act(action: suspend () -> Boolean) {
+    private suspend fun act(verified: Boolean = false, action: suspend () -> Boolean) {
         baseline = snapshot()?.let(TreeSignature::of)
         val start = clock.nowMs()
         if (!action()) throw Stop(Reason.INPUT_FAILED)
-        Settle.waitForQuiet(phone, clock, start)
+        Settle.waitForQuiet(phone, clock, start, verified)
         unchecked = true
     }
 
@@ -161,8 +161,17 @@ class PlanExecutor(
         return phone.swipe(from.x, from.y, to.x, to.y, SwipeGeometry.durationMs(null))
     }
 
-    private suspend fun settle() {
-        Settle.waitForQuiet(phone, clock, clock.nowMs())
+    private suspend fun verifyWindow(start: Long, timeout: Long, failure: Reason, matches: (String) -> Boolean) {
+        // A splash or chooser can replace the first matching window during the transition.
+        val until = clock.nowMs() + timeout
+        while (true) {
+            waitFor((until - clock.nowMs()).coerceAtLeast(0)) { it.packageName?.let(matches) == true }
+                ?: throw Stop(failure)
+            Settle.waitForQuiet(phone, clock, start, verified = true)
+            check()
+            if (snapshot()?.packageName?.let(matches) == true) return
+            if (clock.nowMs() >= until) throw Stop(failure)
+        }
     }
 
     private fun confirmed() {

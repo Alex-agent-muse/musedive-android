@@ -138,7 +138,7 @@ internal class ActionCommands(
             "outcome" to JsonPrimitive("verified"),
             "reason" to JsonPrimitive("ok"),
         )
-        return results.finish(start, before, fields)
+        return results.finish(start, before, fields, verified = true)
     }
 
     private suspend fun waitUntil(ms: Long, test: () -> Boolean): Boolean {

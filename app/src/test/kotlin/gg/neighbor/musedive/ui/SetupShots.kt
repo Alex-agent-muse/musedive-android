@@ -67,6 +67,26 @@ class SetupShots {
         assertEquals(SetupAction.APP_INFO, action)
     }
 
+    @Test fun windowsPairingWalkthrough() {
+        compose.shoot("pair_options") { PairingScreen {} }
+        compose.onNodeWithText("Windows").performClick()
+        compose.onNodeWithText("muse-pair-windows", substring = true).assertExists()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Get an SDK token", substring = true).assertExists()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Scan QR code").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "+ja")
+    @Test fun macPairingWalkthrough() {
+        compose.shoot("pair_options_ja") { PairingScreen {} }
+        compose.onNodeWithText("Mac").performClick()
+        compose.onNodeWithText("museearth.ai/download/muse-pair", substring = true).assertExists()
+        compose.onNodeWithText("次へ").performClick()
+        compose.onNodeWithText("次へ").performClick()
+        compose.onNodeWithText("QR コードを読み取る").assertIsDisplayed()
+    }
+
     @Test fun pairing() = compose.shoot("pairing") { PairingScreen {} }
 
     @Test fun noMacHelp() = checkHelp("No Mac? Advanced setup", "Revoke")
