@@ -21,7 +21,14 @@ internal class ScreenCommands(
     private val upload: suspend (ByteArray) -> String?,
 ) {
     suspend fun screen(p: Params): JsonObject {
-        val snap = results.readable() ?: return fail("could not read the screen")
+        // Tree read and screenshot are independent; run them together instead of back to back.
+        val inline0 = p.flag("include_image") != false
+        val toVm0 = p.flag("upload") != false
+        val (snap, preShot) = kotlinx.coroutines.coroutineScope {
+            val shotDeferred = if (inline0 || toVm0) kotlinx.coroutines.async { shot(SCREEN_SIDE, SCREEN_QUALITY) } else null
+            results.readable() to shotDeferred?.await()
+        }
+        if (snap == null) return fail("could not read the screen")
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
@@ -31,7 +38,7 @@ internal class ScreenCommands(
         val inline = p.flag("include_image") != false
         val toVm = p.flag("upload") != false
         if (inline || toVm) {
-            when (val shot = shot(SCREEN_SIDE, SCREEN_QUALITY)) {
+            when (val shot = preShot ?: shot(SCREEN_SIDE, SCREEN_QUALITY)) {
                 is Screenshot.Jpeg -> {
                     if (inline) {
                         payload["image_width"] = JsonPrimitive(shot.width)
