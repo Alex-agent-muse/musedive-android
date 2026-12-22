@@ -6,6 +6,8 @@ package gg.neighbor.musedive.core.command
 import gg.neighbor.musedive.core.command.ActionResults.Companion.fail
 import gg.neighbor.musedive.core.link.LinkResult
 import java.util.Base64
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -24,8 +26,8 @@ internal class ScreenCommands(
         // Tree read and screenshot are independent; run them together instead of back to back.
         val inline0 = p.flag("include_image") != false
         val toVm0 = p.flag("upload") != false
-        val (snap, preShot) = kotlinx.coroutines.coroutineScope {
-            val shotDeferred = if (inline0 || toVm0) kotlinx.coroutines.async { shot(SCREEN_SIDE, SCREEN_QUALITY) } else null
+        val (snap, preShot) = coroutineScope {
+            val shotDeferred = if (inline0 || toVm0) async { shot(SCREEN_SIDE, SCREEN_QUALITY) } else null
             results.readable() to shotDeferred?.await()
         }
         if (snap == null) return fail("could not read the screen")
