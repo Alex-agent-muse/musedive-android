@@ -32,7 +32,7 @@ class GadgetToolsTest {
             "camera.capture" to Triple(emptyMap(), mapOf("quality" to "number"), 30000),
             "phone.screen" to Triple(emptyMap(), mapOf("include_image" to "boolean", "upload" to "boolean"), 30000),
             "phone.tap" to Triple(emptyMap(), mapOf("x" to "number", "y" to "number", "label" to "string", "index" to "integer",
-                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number",
+                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number", "include_image" to "boolean",
                 // Android-only extras: tap an element id from the last phone.observe report (fingerprint-guarded),
                 // and diff action results via since.
                 "element_id" to "integer", "fingerprint" to "string", "since" to "string"), 45000),
@@ -41,7 +41,7 @@ class GadgetToolsTest {
             "phone.key" to Triple(mapOf("key" to "string"), mapOf("since" to "string"), 15000),
             "phone.swipe" to Triple(emptyMap(), mapOf("direction" to "string", "from_x" to "number", "from_y" to "number",
                 "to_x" to "number", "to_y" to "number", "speed" to "integer", "drag" to "boolean",
-                "hold_ms" to "integer", "release_ms" to "integer", "since" to "string"), 30000),
+                "hold_ms" to "integer", "release_ms" to "integer", "include_image" to "boolean", "since" to "string"), 30000),
             "phone.open" to Triple(mapOf("name" to "string"), mapOf("since" to "string"), 45000),
             "phone.home" to Triple(emptyMap(), emptyMap(), 30000),
             "phone.back" to Triple(emptyMap(), emptyMap(), 20000),
