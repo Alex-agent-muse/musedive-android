@@ -12,12 +12,12 @@ object Settle {
     enum class Decision { WAITING, SETTLED, CAPPED }
 
     /** How long a still screen may take to start answering an action (quiet < this < cap). */
-    const val FIRST_CHANGE_MS = 600L
+    const val FIRST_CHANGE_MS = 350L
     /** Event-free time that ends an animation. */
-    const val QUIET_MS = 250L
-    /** Upper bound for continuous motion. */
-    const val CAP_MS = 2_500L
-    const val POLL_MS = 50L
+    const val QUIET_MS = 150L
+    /** Upper bound for continuous motion (games animate forever; do not wait them out). */
+    const val CAP_MS = 1_200L
+    const val POLL_MS = 30L
 
     fun decision(actionMs: Long, latestMs: Long, nowMs: Long, verified: Boolean = false): Decision {
         val ready = if (verified || latestMs > actionMs) latestMs + QUIET_MS else actionMs + FIRST_CHANGE_MS

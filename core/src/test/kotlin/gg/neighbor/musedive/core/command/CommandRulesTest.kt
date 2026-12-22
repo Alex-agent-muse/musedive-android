@@ -115,10 +115,10 @@ class CommandRulesTest {
     @Test
     fun settleWaitsForQuietButNotForever() {
         assertIs<Settle.Decision>(Settle.decision(0, 0, 100))
-        assertEquals(Settle.Decision.WAITING, Settle.decision(0, 0, 500))
-        assertEquals(Settle.Decision.SETTLED, Settle.decision(0, 0, 600))
-        assertEquals(Settle.Decision.WAITING, Settle.decision(0, 400, 600))
-        assertEquals(Settle.Decision.SETTLED, Settle.decision(0, 400, 650))
-        assertEquals(Settle.Decision.CAPPED, Settle.decision(0, 2_400, 2_500))
+        assertEquals(Settle.Decision.WAITING, Settle.decision(0, 0, 300))
+        assertEquals(Settle.Decision.SETTLED, Settle.decision(0, 0, 350))
+        assertEquals(Settle.Decision.WAITING, Settle.decision(0, 400, 500))
+        assertEquals(Settle.Decision.SETTLED, Settle.decision(0, 400, 550))
+        assertEquals(Settle.Decision.CAPPED, Settle.decision(0, 1_100, 1_200))
     }
 }

@@ -47,14 +47,51 @@ class GestureDriver(
         return if (dispatch(gesture.build(), ::indicate)) "gesture" else null
     }
 
-    suspend fun swipe(fromX: Double, fromY: Double, toX: Double, toY: Double, durationMs: Long): Boolean {
+    suspend fun swipe(
+        fromX: Double, fromY: Double, toX: Double, toY: Double, durationMs: Long,
+        holdMs: Long = 0, releaseMs: Long = 0,
+    ): Boolean {
         val x = display.toPx(fromX)
         val y = display.toPx(fromY)
         val endX = display.toPx(toX)
         val endY = display.toPx(toY)
-        val stroke = stroke(x, y, endX, endY, 0, durationMs)
-        return dispatch(GestureDescription.Builder().addStroke(stroke).build()) {
-            cursor?.swipe(x, y, endX, endY, durationMs)
+        val builder = GestureDescription.Builder()
+        if (holdMs <= 0 && releaseMs <= 0) {
+            builder.addStroke(stroke(x, y, endX, endY, 0, durationMs))
+        } else {
+            // One continuous touch: press and hold to grab, ease across, rest, then lift.
+            // A single fast stroke reads as a fling and drops the piece short of the target.
+            var at = 0L
+            if (holdMs > 0) {
+                builder.addStroke(GestureDescription.StrokeDescription(pointPath(x, y), at, holdMs, true))
+                at += holdMs
+            }
+            builder.addStroke(
+                GestureDescription.StrokeDescription(easedPath(x, y, endX, endY), at, durationMs.coerceAtLeast(1), releaseMs > 0),
+            )
+            at += durationMs
+            if (releaseMs > 0) {
+                builder.addStroke(GestureDescription.StrokeDescription(pointPath(endX, endY), at, releaseMs, false))
+            }
+        }
+        return dispatch(builder.build()) {
+            cursor?.swipe(x, y, endX, endY, holdMs + durationMs + releaseMs)
+        }
+    }
+
+    private fun pointPath(x: Float, y: Float): Path = Path().apply {
+        moveTo(x, y)
+        lineTo(x + 0.1f, y + 0.1f)
+    }
+
+    /** Ease-in-out samples so the touch starts and ends slowly, like a finger carrying something. */
+    private fun easedPath(x1: Float, y1: Float, x2: Float, y2: Float): Path = Path().apply {
+        moveTo(x1, y1)
+        val steps = 24
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            val e = t * t * (3 - 2 * t)
+            lineTo(x1 + (x2 - x1) * e, y1 + (y2 - y1) * e)
         }
     }
 

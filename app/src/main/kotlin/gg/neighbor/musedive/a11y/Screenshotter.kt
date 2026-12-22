@@ -44,7 +44,7 @@ class Screenshotter(private val service: AccessibilityService) {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                 val buffer = result.hardwareBuffer
                 val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                val software = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                val software = hardware?.copy(Bitmap.Config.RGB_565, false) // JPEG has no alpha; half the copy
                 hardware?.recycle()
                 buffer.close()
                 if (cont.isActive) cont.resume(if (software != null) Shot.Taken(software) else Shot.Failed(-1))

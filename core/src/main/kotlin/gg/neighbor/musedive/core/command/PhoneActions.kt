@@ -67,7 +67,8 @@ interface PhoneActions {
     /** Returns how the tap went out (`click_action` or `gesture`), or null when it could not be delivered. */
     suspend fun tap(x: Double, y: Double, kind: TapKind, target: ScreenItem?): String?
 
-    suspend fun swipe(fromX: Double, fromY: Double, toX: Double, toY: Double, durationMs: Long): Boolean
+    /** [holdMs] presses at the start before moving and [releaseMs] rests at the end before lifting: a drag. */
+    suspend fun swipe(fromX: Double, fromY: Double, toX: Double, toY: Double, durationMs: Long, holdMs: Long = 0, releaseMs: Long = 0): Boolean
 
     suspend fun global(action: GlobalAction): Boolean
 
