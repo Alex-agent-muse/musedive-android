@@ -162,5 +162,5 @@
     <string name="qr_link">パソコンの Muse Pair に SDK トークンを入力します。Muse アプリの「設定 → デバイス」で、Muse Pair に表示された名前の端末を追加してください。</string>
     <string name="qr_private">自分のパソコンに表示されたコードだけを読み取ってください。認証情報が含まれるため、共有やスクリーンショットは避けてください。</string>
     <string name="qr_scan">QR コードを読み取る</string>
-    <string name="qr_error">読み取れませんでした。Google Play 開発者サービスと通信を確認するか、戻って USB・Bluetooth・ファイルを選んでください。</string>
+    <string name="qr_error">読み取れませんでした。カメラの許可を確認するか、戻って USB・Bluetooth・ファイルを選んでください。</string>
 </resources>

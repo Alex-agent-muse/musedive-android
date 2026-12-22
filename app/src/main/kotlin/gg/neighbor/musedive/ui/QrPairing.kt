@@ -15,9 +15,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import gg.neighbor.musedive.R
 import gg.neighbor.musedive.museDive
 import gg.neighbor.musedive.pairing.PairingImport
@@ -87,6 +87,22 @@ private fun ScanPairing(busy: Boolean, setBusy: (Boolean) -> Unit, onBack: () ->
     val paired by context.museDive.pairing.paired.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
     val failure = stringResource(R.string.qr_error)
+    // ZXing (bundled) instead of the Play services code scanner, so QR pairing
+    // also works on phones without Google Play services. A null result means
+    // the user backed out of the scanner: stay silent, as before.
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        scope.launch {
+            try {
+                val raw = result.contents ?: return@launch
+                val imported = PairingImport.importBytes(context, raw.toByteArray(), newOnly = true)
+                message = context.getString(importText(imported), (imported as? PairingImport.Result.Paired)?.vmName ?: "")
+            } catch (_: Exception) {
+                message = failure
+            } finally {
+                setBusy(false)
+            }
+        }
+    }
     Text(stringResource(R.string.qr_private))
     message?.let { Text(it) }
     if (paired && !busy) {
@@ -98,23 +114,13 @@ private fun ScanPairing(busy: Boolean, setBusy: (Boolean) -> Unit, onBack: () ->
         setBusy(true)
         message = null
         try {
-            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-            GmsBarcodeScanning.getClient(context, options).startScan().addOnCompleteListener { task ->
-                scope.launch {
-                    try {
-                        if (task.isCanceled) return@launch
-                        val raw = if (task.isSuccessful) task.result.rawValue else null
-                        if (raw == null) {
-                            message = failure
-                            return@launch
-                        }
-                        val result = PairingImport.importBytes(context, raw.toByteArray(), newOnly = true)
-                        message = context.getString(importText(result), (result as? PairingImport.Result.Paired)?.vmName ?: "")
-                    } finally {
-                        setBusy(false)
-                    }
-                }
-            }
+            scanLauncher.launch(
+                ScanOptions()
+                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(false)
+                    .setPrompt("")
+            )
         } catch (_: Exception) {
             message = failure
             setBusy(false)
