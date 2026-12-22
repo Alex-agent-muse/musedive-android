@@ -1,6 +1,6 @@
 # MuseDive for Android
 
-[日本語](README.ja.md)
+[日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
 Talk to Muse and let it use your Android phone. MuseDive registers the phone with your own Muse as a gadget
 ("MuseDive Android") and carries out Muse's `phone.*` commands through an Android accessibility service: it reads
@@ -38,6 +38,10 @@ Android 13.
 
 On Android 13 and later, an app installed outside Google Play cannot turn on its accessibility service until you
 allow it: Settings › Apps › MuseDive › ⋮ › **Allow restricted settings**. The setup screen says so at that step.
+
+## Troubleshooting
+
+On MIUI / Redmi phones, a sideloaded install may show no switch to turn on the accessibility service, because MIUI hides the "Allow restricted settings" entry. See [Troubleshooting](docs/troubleshooting.md) for the fix (reinstall over USB with ADB).
 
 ## Set up (in the app)
 
