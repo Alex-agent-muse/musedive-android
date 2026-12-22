@@ -93,7 +93,15 @@ internal class ActionCommands(
         val before = results.signature()
         val start = clock.nowMs()
         val (from, to) = stroke
-        if (!phone.swipe(from.x, from.y, to.x, to.y, SwipeGeometry.durationMs(p.int("speed")))) {
+        val drag = p.flag("drag") == true
+        val distance = kotlin.math.hypot(to.x - from.x, to.y - from.y)
+        // A drag (games, drag-and-drop) must grab, move slowly enough to track, and rest before
+        // lifting, or the piece drops where the fling ends instead of at (to_x, to_y).
+        val duration = if (drag) maxOf(SwipeGeometry.durationMs(p.int("speed")), (distance * 2.2).toLong().coerceIn(500, 1_400))
+            else SwipeGeometry.durationMs(p.int("speed"))
+        val hold = (p.int("hold_ms")?.toLong() ?: if (drag) 280L else 0L).coerceIn(0, 2_000)
+        val release = (p.int("release_ms")?.toLong() ?: if (drag) 220L else 0L).coerceIn(0, 2_000)
+        if (!phone.swipe(from.x, from.y, to.x, to.y, duration, hold, release)) {
             return fail("swipe failed: the gesture could not be delivered")
         }
         return results.finish(start, before)

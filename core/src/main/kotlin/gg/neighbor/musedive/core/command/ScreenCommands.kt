@@ -34,6 +34,8 @@ internal class ScreenCommands(
             when (val shot = shot(SCREEN_SIDE, SCREEN_QUALITY)) {
                 is Screenshot.Jpeg -> {
                     if (inline) {
+                        payload["image_width"] = JsonPrimitive(shot.width)
+                        payload["image_height"] = JsonPrimitive(shot.height)
                         payload["format"] = JsonPrimitive("jpeg-base64")
                         payload["data_base64"] = JsonPrimitive(Base64.getEncoder().encodeToString(shot.bytes))
                     }

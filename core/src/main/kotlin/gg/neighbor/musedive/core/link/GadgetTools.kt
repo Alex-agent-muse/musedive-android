@@ -71,6 +71,9 @@ object GadgetTools {
                 param("to_x", "number", "End x in dp.")
                 param("to_y", "number", "End y in dp.")
                 param("speed", "integer", "Gesture speed 1..40 (default 12).")
+                param("drag", "boolean", "True for drag-and-drop (games, sliders, rearranging): presses and holds to grab, moves slowly, rests at the target before lifting so the drop lands on (to_x, to_y).")
+                param("hold_ms", "integer", "Press-and-hold at the start before moving, ms (drag default 280).")
+                param("release_ms", "integer", "Rest at the end before lifting, ms (drag default 220).")
             })
         tool("phone.open", "Open an installed app by its launcher name or package name.$RESULT", 45000,
             required = {
