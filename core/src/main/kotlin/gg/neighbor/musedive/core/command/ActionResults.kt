@@ -41,6 +41,7 @@ internal class ActionResults(
         fixedMs: Long? = null,
         verified: Boolean = false,
         error: String? = null,
+        image: Boolean = false,
     ): JsonObject {
         val settled = if (fixedMs != null) {
             clock.sleep(fixedMs)
@@ -54,6 +55,19 @@ internal class ActionResults(
         payload["settled"] = JsonPrimitive(settled)
         if (before != null && snap != null) payload["screen_changed"] = JsonPrimitive(TreeSignature.of(snap) != before)
         if (snap?.keyboardVisible == true) payload["keyboard_visible"] = JsonPrimitive(true)
+        // The post-action frame in the same result saves a whole phone.screen round trip,
+        // which is the closest this pull-based protocol gets to a video feed.
+        if (image && !owner().blocksAny(phone.visiblePackages())) {
+            when (val shot = phone.screenshot(ScreenCommands.SCREEN_SIDE, ScreenCommands.SCREEN_QUALITY)) {
+                is Screenshot.Jpeg -> {
+                    payload["image_width"] = JsonPrimitive(shot.width)
+                    payload["image_height"] = JsonPrimitive(shot.height)
+                    payload["format"] = JsonPrimitive("jpeg-base64")
+                    payload["data_base64"] = JsonPrimitive(java.util.Base64.getEncoder().encodeToString(shot.bytes))
+                }
+                is Screenshot.Unavailable -> payload["image_unavailable"] = JsonPrimitive(shot.reason)
+            }
+        }
         val body = JsonObject(payload)
         return if (error == null) LinkResult.ok(body) else LinkResult.error(error, body)
     }

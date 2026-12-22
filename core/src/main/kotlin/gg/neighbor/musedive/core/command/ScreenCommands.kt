@@ -6,6 +6,8 @@ package gg.neighbor.musedive.core.command
 import gg.neighbor.musedive.core.command.ActionResults.Companion.fail
 import gg.neighbor.musedive.core.link.LinkResult
 import java.util.Base64
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +23,14 @@ internal class ScreenCommands(
     private val upload: suspend (ByteArray) -> String?,
 ) {
     suspend fun screen(p: Params): JsonObject {
-        val snap = results.readable() ?: return fail("could not read the screen")
+        // Tree read and screenshot are independent; run them together instead of back to back.
+        val inline0 = p.flag("include_image") != false
+        val toVm0 = p.flag("upload") != false
+        val (snap, preShot) = coroutineScope {
+            val shotDeferred = if (inline0 || toVm0) async { shot(SCREEN_SIDE, SCREEN_QUALITY) } else null
+            results.readable() to shotDeferred?.await()
+        }
+        if (snap == null) return fail("could not read the screen")
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
@@ -31,9 +40,11 @@ internal class ScreenCommands(
         val inline = p.flag("include_image") != false
         val toVm = p.flag("upload") != false
         if (inline || toVm) {
-            when (val shot = shot(SCREEN_SIDE, SCREEN_QUALITY)) {
+            when (val shot = preShot ?: shot(SCREEN_SIDE, SCREEN_QUALITY)) {
                 is Screenshot.Jpeg -> {
                     if (inline) {
+                        payload["image_width"] = JsonPrimitive(shot.width)
+                        payload["image_height"] = JsonPrimitive(shot.height)
                         payload["format"] = JsonPrimitive("jpeg-base64")
                         payload["data_base64"] = JsonPrimitive(Base64.getEncoder().encodeToString(shot.bytes))
                     }
