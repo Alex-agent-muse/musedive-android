@@ -46,12 +46,18 @@ internal object PlanChars {
         var start = it.first()
         var end = it.next()
         while (end != BreakIterator.DONE) {
-            out += text.substring(start, end)
+            val piece = text.substring(start, end)
+            // Java 17's BreakIterator splits a halfwidth kana from its voicing mark (ｶ + ﾞ); Android's ICU, Java 20
+            // and later, and the iPhone keep them as one character. Rejoin them, so a label has one length everywhere.
+            if (out.isNotEmpty() && isHalfwidthVoicingMark(piece[0])) out[out.lastIndex] += piece else out += piece
             start = end
             end = it.next()
         }
         return out
     }
+
+    /** U+FF9E and U+FF9F: Grapheme_Extend, though their general category is a letter. */
+    private fun isHalfwidthVoicingMark(c: Char) = c == '\uFF9E' || c == '\uFF9F'
 
     fun length(text: String): Int = graphemes(text).size
 

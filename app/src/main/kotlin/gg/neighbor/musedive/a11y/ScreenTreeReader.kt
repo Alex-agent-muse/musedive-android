@@ -43,7 +43,10 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             covering += bounds
         }
         val active = service.rootInActiveWindow?.packageName?.toString()
-        return ScreenSnapshot(size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages)
+        return ScreenSnapshot(
+            size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages,
+            elements = ScreenItems.arrange(raw, size.x, size.y, forObserve = true),
+        )
     }
 
     /** The window being read: its bounds, the windows above it and its app. */
@@ -71,7 +74,7 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             node.isEditable && (showingHint || hintText.isNotBlank()) -> (hintText.ifBlank { node.text?.toString().orEmpty() }) to true
             else -> node.contentDescription?.toString().orEmpty() to false
         }
-        if (text.isBlank()) return null
+        if (text.isBlank() && !node.isClickable && !node.isScrollable) return null
         val box = Rect().also(node::getBoundsInScreen)
         if (!box.intersect(window)) return null
         if (above.any { it.contains(box.centerX(), box.centerY()) }) return null
@@ -88,8 +91,14 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             selected = node.isSelected,
             hint = hint,
             password = password,
+            clickable = node.isClickable,
+            scrollable = node.isScrollable,
+            enabled = node.isEnabled,
+            role = node.className?.toString()?.substringAfterLast('.')?.takeIf { it.isNotBlank() },
             ref = node,
             app = scope.app,
+            // Null unless the service asks for ids (flagReportViewIds) and the view has one.
+            viewId = node.viewIdResourceName?.substringAfter(":id/")?.takeIf { it.isNotBlank() },
         )
     }
 

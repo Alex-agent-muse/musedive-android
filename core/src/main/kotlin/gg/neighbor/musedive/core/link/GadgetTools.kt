@@ -32,12 +32,26 @@ object GadgetTools {
                 param("include_image", "boolean", "Include jpeg-base64 in payload (default true). Android 11 or later; otherwise image_unavailable says why.")
                 param("upload", "boolean", "Also upload JPEG to $SCREEN_UPLOAD_PATH (default true).")
             })
+        tool("phone.observe",
+            "Read the locally preprocessed screen state without any image: elements (id, text, role, x, y centre " +
+                "to tap, w, h, clickable/scrollable/editable/focused/checked/selected flags) and a state fingerprint. " +
+                "An element keeps its id from report to report. Pass the last fingerprint as since: unchanged screens " +
+                "return changed=false with no elements, changed ones a diff by id (added and changed_elements are " +
+                "full entries, removed is ids, scrolled {dy, ids} shifts those ids' y by dy, moved gives new x, y, w, h). " +
+                "Prefer this over phone.screen; request an image only for icons or pictures the tree cannot describe.", 30000,
+            optional = {
+                param("since", "string", "Fingerprint from the previous phone.observe (or phone.screen) report.")
+                param("full", "boolean", "Always return the full element list (default false).")
+            })
         tool("phone.tap", "Tap a point (x, y) in dp or an exact or partial screen text label.$RESULT", 45000,
             optional = {
                 param("x", "number", "Horizontal coordinate in dp (0..width, e.g. 0..411).")
                 param("y", "number", "Vertical coordinate in dp (0..height, e.g. 0..914).")
                 param("label", "string", "Visible text label to locate and tap instead of x,y.")
                 param("index", "integer", "0-based match index when multiple labels match (default 0).")
+                param("element_id", "integer", "Element id from phone.observe (or a since result); requires fingerprint.")
+                param("fingerprint", "string", "Fingerprint of the last report with ids; if the screen changed since, the tap fails instead of hitting another element.")
+                param("since", "string", "Last report fingerprint: result carries the diff or elements instead of texts.")
                 param("double", "boolean", "Double-tap instead of single tap (default false).")
                 param("long_press_ms", "integer", "Long-press duration in ms (100..2000).")
                 param("wait_s", "number", "Fixed delay in seconds (0.1-5); omit to wait until the screen settles (recommended).")
@@ -62,7 +76,8 @@ object GadgetTools {
                         "paste and ime (Android 13 or later). iPhone names map: keyboard_ext to set_text, clipboard_hop to paste, hid and romaji to ime.")
             })
         tool("phone.key", "Press a key or shortcut (e.g. enter, backspace, back, home, recents, notifications, ctrl+a, ctrl+v).$RESULT", 15000,
-            required = { param("key", "string", "Key name or modifier combo joined by +.") })
+            required = { param("key", "string", "Key name or modifier combo joined by +.") },
+            optional = { param("since", "string", "Last report fingerprint: result carries the diff or elements instead of texts.") })
         tool("phone.swipe", "Swipe by direction or from (from_x, from_y) to (to_x, to_y) in dp.$RESULT", 30000,
             optional = {
                 param("direction", "string", "Scroll/swipe direction: down, up, left, right.")
@@ -71,13 +86,15 @@ object GadgetTools {
                 param("to_x", "number", "End x in dp.")
                 param("to_y", "number", "End y in dp.")
                 param("speed", "integer", "Gesture speed 1..40 (default 12).")
+                param("since", "string", "Last report fingerprint: result carries the diff or elements instead of texts.")
             })
         tool("phone.open", "Open an installed app by its launcher name or package name.$RESULT", 45000,
             required = {
                 param("name", "string",
                     "App name as shown under its icon on this phone, or its package name (e.g. com.android.settings). " +
                         "System apps follow the phone's language (設定 for Settings).")
-            })
+            },
+            optional = { param("since", "string", "Last report fingerprint: result carries the diff or elements instead of texts.") })
         tool("phone.home", "Go to the Home screen.$RESULT", 30000)
         tool("phone.back", "Press Android Back.$RESULT", 20000)
         tool("phone.run",

@@ -26,6 +26,9 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      - name: Core unit tests
+        run: ./gradlew :core:test --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: musedive-debug-apk

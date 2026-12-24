@@ -19,12 +19,35 @@ internal class ActionCommands(
     private val clock: Clock,
     private val results: ActionResults,
     private val owner: () -> OwnerPolicy,
+    private val store: ScreenStateStore,
 ) {
     /** With [focus], only taps and waits for quiet: `phone.type` reads the field next. */
     suspend fun tap(p: Params, focus: Boolean = false): JsonObject {
         val snap = results.readable() ?: return fail("could not read screen for label")
         var target: ScreenItem? = null
-        val raw: Point = p.label()?.let { label ->
+        if (p.int("element_index") != null) return fail("element_index is no longer supported: use element_id (the id from phone.observe) with fingerprint")
+        val raw: Point = p.int("element_id")?.let { elementId ->
+            // An id is only meaningful against a report that showed it: phone.screen and plain action results
+            // carry texts without ids, so their fingerprints are not accepted here.
+            val held = store.held?.takeIf { it.indexed }
+                ?: return fail("element_id needs a report that listed element ids; call phone.observe first")
+            val presented = p.string("fingerprint")?.trim()?.ifEmpty { null }
+                ?: p.string("since")?.trim()?.ifEmpty { null }
+                ?: return fail("element_id requires fingerprint (the fingerprint of the report element_id came from)")
+            if (presented != held.fingerprint) {
+                return fail("stale element_id: fingerprint does not match the last report; call phone.observe again")
+            }
+            // The report may be old: the screen must still be the one it described.
+            if (ScreenState.fingerprint(snap) != held.fingerprint) {
+                return fail("stale element_id: the screen changed since that report; call phone.observe again")
+            }
+            if (elementId !in held.ids) return fail("element_id $elementId is not in the last phone.observe report")
+            // Same fingerprint, so the same elements in the same order: tap this one where it is now.
+            val hit = held.locate(elementId, snap.observeItems)
+                ?: return fail("element $elementId is no longer on screen; call phone.observe again")
+            target = hit
+            Point(hit.centerX, hit.centerY)
+        } ?: p.label()?.let { label ->
             val found = ScreenText.matches(snap.items, label)
             val index = (p.int("index") ?: 0).coerceAtLeast(0)
             val hit = found.getOrNull(index) ?: return fail("label not found on screen: $label")
@@ -59,7 +82,7 @@ internal class ActionCommands(
             Settle.waitForQuiet(phone, clock, start)
             return LinkResult.ok(JsonObject(fields))
         }
-        return results.finish(start, before, fields, fixedMs)
+        return results.finish(start, before, fields, fixedMs, since = sinceOf(p))
     }
 
     suspend fun key(p: Params): JsonObject {
@@ -73,7 +96,7 @@ internal class ActionCommands(
             KeyAction.Enter -> phone.focusedField()?.let { phone.enter(it) }
             else -> phone.key(action, phone.focusedField())
         } ?: return fail("key failed: $name is not available on this screen (is a text field focused?)")
-        return results.finish(start, before, mapOf("key" to JsonPrimitive(name), "via" to JsonPrimitive(via)))
+        return results.finish(start, before, mapOf("key" to JsonPrimitive(name), "via" to JsonPrimitive(via)), since = sinceOf(p))
     }
 
     suspend fun swipe(p: Params): JsonObject {
@@ -96,7 +119,7 @@ internal class ActionCommands(
         if (!phone.swipe(from.x, from.y, to.x, to.y, SwipeGeometry.durationMs(p.int("speed")))) {
             return fail("swipe failed: the gesture could not be delivered")
         }
-        return results.finish(start, before)
+        return results.finish(start, before, since = sinceOf(p))
     }
 
     suspend fun back(): JsonObject {
@@ -138,8 +161,10 @@ internal class ActionCommands(
             "outcome" to JsonPrimitive("verified"),
             "reason" to JsonPrimitive("ok"),
         )
-        return results.finish(start, before, fields, verified = true)
+        return results.finish(start, before, fields, verified = true, since = sinceOf(p))
     }
+
+    private fun sinceOf(p: Params): String? = p.string("since")?.trim()?.ifEmpty { null }
 
     private suspend fun waitUntil(ms: Long, test: () -> Boolean): Boolean {
         val until = clock.nowMs() + ms

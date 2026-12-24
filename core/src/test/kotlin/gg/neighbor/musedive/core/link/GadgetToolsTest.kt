@@ -12,9 +12,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The tool surface must stay identical to MuseDive for iPhone's `MuseBridge.registeredCommands()` so the same Muse
- * instructions work on both phones. The table below is copied from the iPhone app (names, parameter names, types,
- * required or optional, timeouts).
+ * The shared tool surface must stay identical to MuseDive for iPhone's `MuseBridge.registeredCommands()` so the same
+ * Muse instructions work on both phones. The table below is copied from the iPhone app (names, parameter names,
+ * types, required or optional, timeouts). Android-only additions (local screen preprocessing) are listed separately
+ * and must not change the shared tools' parameters, except the documented Android extras (`phone.tap`
+ * `element_id`/`fingerprint`, and `since` diff results on tap/key/swipe/open).
  */
 class GadgetToolsTest {
     companion object {
@@ -23,17 +25,23 @@ class GadgetToolsTest {
             "phone.home", "phone.back", "phone.run", "device.health", "device.guide",
         )
 
+        /** Android-only: structured screen state with fingerprint/diff, no image (local preprocessing). */
+        val ANDROID_TOOLS = setOf("phone.observe")
+
         private val IPHONE_PARAMS: Map<String, Triple<Map<String, String>, Map<String, String>, Int>> = mapOf(
             "camera.capture" to Triple(emptyMap(), mapOf("quality" to "number"), 30000),
             "phone.screen" to Triple(emptyMap(), mapOf("include_image" to "boolean", "upload" to "boolean"), 30000),
             "phone.tap" to Triple(emptyMap(), mapOf("x" to "number", "y" to "number", "label" to "string", "index" to "integer",
-                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number"), 45000),
+                "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number",
+                // Android-only extras: tap an element id from the last phone.observe report (fingerprint-guarded),
+                // and diff action results via since.
+                "element_id" to "integer", "fingerprint" to "string", "since" to "string"), 45000),
             "phone.type" to Triple(mapOf("text" to "string"), mapOf("x" to "number", "y" to "number", "label" to "string",
                 "index" to "number", "enter" to "boolean", "clear" to "boolean", "refocus" to "boolean", "method" to "string"), 60000),
-            "phone.key" to Triple(mapOf("key" to "string"), emptyMap(), 15000),
+            "phone.key" to Triple(mapOf("key" to "string"), mapOf("since" to "string"), 15000),
             "phone.swipe" to Triple(emptyMap(), mapOf("direction" to "string", "from_x" to "number", "from_y" to "number",
-                "to_x" to "number", "to_y" to "number", "speed" to "integer"), 30000),
-            "phone.open" to Triple(mapOf("name" to "string"), emptyMap(), 45000),
+                "to_x" to "number", "to_y" to "number", "speed" to "integer", "since" to "string"), 30000),
+            "phone.open" to Triple(mapOf("name" to "string"), mapOf("since" to "string"), 45000),
             "phone.home" to Triple(emptyMap(), emptyMap(), 30000),
             "phone.back" to Triple(emptyMap(), emptyMap(), 20000),
             "phone.run" to Triple(mapOf("plan" to "string"), emptyMap(), 120000),
@@ -47,7 +55,7 @@ class GadgetToolsTest {
 
     @Test
     fun namesParametersAndTimeoutsMatchTheIphone() {
-        assertEquals(IPHONE_TOOLS, GadgetTools.names)
+        assertEquals(IPHONE_TOOLS + ANDROID_TOOLS, GadgetTools.names)
         for ((name, spec) in IPHONE_PARAMS) {
             val tool = GadgetTools.commands[name]!!.jsonObject
             assertEquals(spec.first, types(tool["required"]?.jsonObject), "$name required")

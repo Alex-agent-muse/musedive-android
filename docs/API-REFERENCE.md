@@ -58,6 +58,42 @@ The uploaded screenshot stays in the VM until the next one replaces it.
   {"text": "Search", "x": 205, "y": 120, "w": 300, "h": 48, "editable": true, "hint": true}]}}
 ```
 
+### `phone.observe` (30 s, Android only)
+
+Locally preprocessed screen state, never an image. Params: `since` (string, fingerprint from the previous
+report), `full` (boolean, default false). Payload: `width`, `height` (dp), `fingerprint`, `changed`, `settled`,
+`package` (left out for an app the owner blocked), `keyboard_visible` when true, and one of:
+
+- `elements`: the full list of `{id, text?, role?, res?, x, y, w, h, clickable?, scrollable?, editable?, focused?,
+  checked?, selected?, enabled?, hint?, password?}`, including unlabelled clickable/scrollable widgets. `res` is
+  the view's resource id, given for unlabelled elements when the app exposes one.
+- nothing, with `changed: false`: `since` names the last report and nothing changed or moved.
+- a diff, with `diff: true`: `added` and `changed_elements` are full entries, `removed` is an array of ids,
+  `scrolled: {dy, ids}` lists the elements that moved with a scroll (add `dy` to their `y`), `moved` gives
+  `{id, x, y, w, h}` for elements that are the same but somewhere else. A diff larger than half the screen is
+  replaced by the full list.
+
+**Element ids.** The phone gives every element an `id` and keeps it from one report to the next for as long as it
+can follow the element (same label, role, resource id and flags; through scrolls, moves and flag or text changes).
+Ids are never reused: an old id either still means the same element or is unknown.
+
+**Fingerprint.** Covers the package, the keyboard and the ordered label/role/resource id/flags of the elements —
+no coordinates. The status bar (System UI above 56 dp) and texts that are only a clock or a running time
+(`12:34`, `0:15 / 3:20`) are left out, so a ticking clock is not a change. Elements that only moved keep the
+fingerprint; a move of more than about 8 dp is still reported, as `scrolled` or `moved` with `changed: true`.
+
+**Which reports carry ids.** `phone.observe`, and action results asked for with `since`. `phone.screen` and action
+results without `since` carry `texts` (the iPhone shape: labelled items only, no ids) and a `fingerprint`; passing
+that fingerprint as `since` answers `changed: false` or the full `elements`, never a diff.
+
+**Tapping by id.** `phone.tap` accepts `element_id` together with `fingerprint` (required): the fingerprint of the
+last report, which must be one that carried ids. The phone compares it with the report it holds and with the
+screen as it is at that moment; if either differs the tap fails with `stale element_id: …` and nothing is tapped.
+Otherwise the element is tapped where it is now, even if it moved since the report.
+
+**Action results.** tap/swipe/key/open results carry `fingerprint`; with `since` they describe the screen as
+observe does (`changed: false`, a diff, or `elements`) instead of the full `texts`.
+
 ### `camera.capture` (30 s)
 
 Params: `quality` (number 0.3–0.85, default 0.65). Payload: `format`, `data_base64`, `width`, `height` (pixels,

@@ -43,6 +43,13 @@ class PlanExecutorTest {
     }
 
     @Test
+    fun scrollingAListOfIdenticalRowsCountsAsAChange() = runTest {
+        // The rows read the same before and after; only their positions tell that the stroke did something.
+        phone.show("Row" to (100.0 to 300.0), "Row" to (100.0 to 500.0), "Row" to (100.0 to 700.0))
+        assertEquals(Outcome.VERIFIED, run("ADVPILOT 1\nSCROLL DOWN\nSEE Row\nEND").outcome)
+    }
+
+    @Test
     fun tapsNeedOneClearTarget() = runTest {
         phone.show("OK" to (100.0 to 100.0), "OK" to (100.0 to 400.0))
         assertEquals(Reason.LABEL_AMBIGUOUS, run("ADVPILOT 1\nTAP OK\nEND").reason)

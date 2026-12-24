@@ -14,8 +14,11 @@ data class OwnerPolicy(val paused: Boolean = false, val blockedPackages: Set<Str
 
     /** [snap] without anything of a blocked app: nothing at all when the active window is one. */
     fun readable(snap: ScreenSnapshot): ScreenSnapshot = when {
-        snap.packageName in blockedPackages -> snap.copy(items = emptyList())
-        snap.items.any { it.app in blockedPackages } -> snap.copy(items = snap.items.filter { it.app !in blockedPackages })
+        snap.packageName in blockedPackages -> snap.copy(items = emptyList(), elements = emptyList())
+        snap.items.any { it.app in blockedPackages } || snap.observeItems.any { it.app in blockedPackages } -> snap.copy(
+            items = snap.items.filter { it.app !in blockedPackages },
+            elements = snap.elements?.filter { it.app !in blockedPackages },
+        )
         else -> snap
     }
 }
@@ -28,12 +31,21 @@ internal class ActionResults(
     private val phone: PhoneActions,
     private val clock: Clock,
     private val owner: () -> OwnerPolicy,
+    private val store: ScreenStateStore,
 ) {
     /** The screen as Muse may see it: nothing of an app the owner blocked. */
     suspend fun readable(): ScreenSnapshot? = phone.snapshot()?.let(owner()::readable)
 
     suspend fun signature(): Int? = readable()?.let(TreeSignature::of)
 
+    /**
+     * With [since] (the fingerprint of the last report), the result describes the screen as `phone.observe` does:
+     * `changed: false`, a diff, or — when that report is not the one held, carried no ids, or the diff would be
+     * larger than the list — the full `elements`. Never `texts`: an agent that passes `since` works with element
+     * ids. This is the biggest token saving, since every action otherwise re-reports the whole screen. Without
+     * [since] the iPhone shape is unchanged (full `texts`), plus the `fingerprint` to pass as `since` next time.
+     * Either way the post-action state becomes the remembered report.
+     */
     suspend fun finish(
         startMs: Long,
         before: Int?,
@@ -41,6 +53,7 @@ internal class ActionResults(
         fixedMs: Long? = null,
         verified: Boolean = false,
         error: String? = null,
+        since: String? = null,
     ): JsonObject {
         val settled = if (fixedMs != null) {
             clock.sleep(fixedMs)
@@ -50,7 +63,11 @@ internal class ActionResults(
         }
         val snap = readable()
         val payload = LinkedHashMap(fields)
-        payload["texts"] = ScreenItems.toJson(snap?.items.orEmpty())
+        if (snap != null) {
+            store.report(payload, snap, since, textsWithoutSince = true)
+        } else {
+            payload["texts"] = ScreenItems.toJson(emptyList())
+        }
         payload["settled"] = JsonPrimitive(settled)
         if (before != null && snap != null) payload["screen_changed"] = JsonPrimitive(TreeSignature.of(snap) != before)
         if (snap?.keyboardVisible == true) payload["keyboard_visible"] = JsonPrimitive(true)

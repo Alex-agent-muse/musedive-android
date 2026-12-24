@@ -11,10 +11,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** `phone.screen`, `camera.capture` and `device.health`. */
+/** `phone.screen`, `phone.observe`, `camera.capture` and `device.health`. */
 internal class ScreenCommands(
     private val phone: PhoneActions,
+    private val clock: Clock,
     private val results: ActionResults,
+    private val store: ScreenStateStore,
     private val owner: () -> OwnerPolicy,
     private val museConnected: () -> Boolean,
     /** Stores a JPEG in the owner's Muse VM; returns its path there, or null. */
@@ -22,10 +24,15 @@ internal class ScreenCommands(
 ) {
     suspend fun screen(p: Params): JsonObject {
         val snap = results.readable() ?: return fail("could not read the screen")
+        // Remembered so its fingerprint works as `since`; its texts carry no element ids, so the next observe
+        // answers that `since` with the full list, and phone.tap element_id does not accept this fingerprint.
+        val tracked = store.track(snap)
+        store.remember(tracked, indexed = false)
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
             "texts" to ScreenItems.toJson(snap.items),
+            "fingerprint" to JsonPrimitive(tracked.fingerprint),
         )
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
         val inline = p.flag("include_image") != false
@@ -42,6 +49,35 @@ internal class ScreenCommands(
                 is Screenshot.Unavailable -> payload["image_unavailable"] = JsonPrimitive(shot.reason)
             }
         }
+        return LinkResult.ok(JsonObject(payload))
+    }
+
+    /**
+     * `phone.observe`: the locally preprocessed screen state, never an image. With `since` set to the fingerprint
+     * of the last report, an unchanged screen answers with no element list, and a changed one with only the
+     * difference when that report is still the one held locally and carried element ids; otherwise the full list.
+     * A screen whose elements only moved has the same fingerprint and is still reported (`moved`/`scrolled`).
+     * `full=true` forces the full list. The report is remembered for the next diff and for `phone.tap`
+     * `element_id`. See [ScreenStateStore.report].
+     */
+    suspend fun observe(p: Params): JsonObject {
+        // Do not read mid-animation: if events arrived within the quiet window, wait for it to pass (bounded).
+        val deadline = clock.nowMs() + OBSERVE_SETTLE_CAP_MS
+        while (clock.nowMs() - phone.lastEventMs() < Settle.QUIET_MS && clock.nowMs() < deadline) {
+            clock.sleep(Settle.POLL_MS)
+        }
+        val settled = clock.nowMs() - phone.lastEventMs() >= Settle.QUIET_MS
+        val snap = results.readable() ?: return fail("could not read the screen")
+        val since = p.string("since")?.trim()?.ifEmpty { null }
+        val payload = linkedMapOf<String, JsonElement>(
+            "width" to JsonPrimitive(snap.width.roundToInt()),
+            "height" to JsonPrimitive(snap.height.roundToInt()),
+        )
+        store.report(payload, snap, since, full = p.flag("full") == true)
+        payload["settled"] = JsonPrimitive(settled)
+        // The owner blocked the app, not just its contents: its name is not reported either.
+        snap.packageName?.takeIf { it !in owner().blockedPackages }?.let { payload["package"] = JsonPrimitive(it) }
+        if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
         return LinkResult.ok(JsonObject(payload))
     }
 
@@ -107,5 +143,7 @@ internal class ScreenCommands(
         const val INLINE_JPEG_BUDGET = 190_000
         private val FALLBACK_QUALITIES = listOf(0.5, 0.35)
         private const val FALLBACK_SIDE = 512
+        /** Observe waits at most this long for a quiet screen before reading anyway (settled=false). */
+        private const val OBSERVE_SETTLE_CAP_MS = 1_000L
     }
 }
