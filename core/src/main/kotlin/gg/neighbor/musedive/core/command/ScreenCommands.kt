@@ -84,14 +84,14 @@ internal class ScreenCommands(
             since != null && since == fingerprint && p.flag("full") != true ->
                 Unit // Unchanged: the fingerprint alone is the whole report.
             // A diff bigger than half the screen costs more than the full list; send the full list.
-            diff != null && diff.entries * 2 <= snap.elements.size -> {
+            diff != null && diff.entries * 2 <= snap.observeItems.size -> {
                 payload["diff"] = JsonPrimitive(true)
                 payload["added"] = ScreenState.indexed(diff.added)
                 if (diff.changed.isNotEmpty()) payload["changed_elements"] = ScreenState.indexed(diff.changed)
                 payload["removed"] = kotlinx.serialization.json.JsonArray(diff.removed.map { JsonPrimitive(it) })
                 diff.scrolledDy?.let { payload["scrolled"] = JsonObject(mapOf("dy" to JsonPrimitive(it))) }
             }
-            else -> payload["elements"] = ScreenState.elements(snap.elements)
+            else -> payload["elements"] = ScreenState.elements(snap.observeItems)
         }
         store.remember(snap, fingerprint)
         return LinkResult.ok(JsonObject(payload))

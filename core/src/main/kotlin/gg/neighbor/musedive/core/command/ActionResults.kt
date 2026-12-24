@@ -15,9 +15,9 @@ data class OwnerPolicy(val paused: Boolean = false, val blockedPackages: Set<Str
     /** [snap] without anything of a blocked app: nothing at all when the active window is one. */
     fun readable(snap: ScreenSnapshot): ScreenSnapshot = when {
         snap.packageName in blockedPackages -> snap.copy(items = emptyList(), elements = emptyList())
-        snap.items.any { it.app in blockedPackages } || snap.elements.any { it.app in blockedPackages } -> snap.copy(
+        snap.items.any { it.app in blockedPackages } || snap.observeItems.any { it.app in blockedPackages } -> snap.copy(
             items = snap.items.filter { it.app !in blockedPackages },
-            elements = snap.elements.filter { it.app !in blockedPackages },
+            elements = snap.elements?.filter { it.app !in blockedPackages },
         )
         else -> snap
     }
@@ -67,7 +67,7 @@ internal class ActionResults(
             payload["fingerprint"] = JsonPrimitive(fingerprint)
             val previous = store.held
             val diff = if (since != null && previous != null && previous.fingerprint == since && since != fingerprint) {
-                ScreenState.diff(previous.snapshot, snap).takeIf { it.entries * 2 <= snap.elements.size }
+                ScreenState.diff(previous.snapshot, snap).takeIf { it.entries * 2 <= snap.observeItems.size }
             } else null
             when {
                 since != null && since == fingerprint -> payload["changed"] = JsonPrimitive(false)

@@ -46,9 +46,12 @@ data class ScreenSnapshot(
     val packageName: String? = null,
     val keyboardVisible: Boolean = false,
     val visiblePackages: Set<String> = setOfNotNull(packageName),
-    /** The observe list: [items] plus unlabelled clickable/scrollable controls, labels aggregated onto ancestors. */
-    val elements: List<ScreenItem> = items,
-)
+    /** The observe list when the reader built one; null means [items] (see [observeItems]). */
+    val elements: List<ScreenItem>? = null,
+) {
+    /** [items] plus unlabelled clickable/scrollable controls, labels aggregated onto ancestors. */
+    val observeItems: List<ScreenItem> get() = elements ?: items
+}
 
 /** Turns the reader's raw nodes into the `texts` Muse gets: the iPhone's `{text, x, y, w, h}` shape and order. */
 object ScreenItems {

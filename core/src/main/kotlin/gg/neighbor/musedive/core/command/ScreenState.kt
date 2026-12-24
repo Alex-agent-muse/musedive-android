@@ -38,7 +38,7 @@ object ScreenState {
     fun fingerprint(snapshot: ScreenSnapshot): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update((snapshot.packageName.orEmpty() + "\n" + snapshot.keyboardVisible + "\n").toByteArray())
-        for (item in snapshot.elements) digest.update((key(item) + "\n").toByteArray())
+        for (item in snapshot.observeItems) digest.update((key(item) + "\n").toByteArray())
         return digest.digest().take(FINGERPRINT_BYTES).joinToString("") { "%02x".format(it) }
     }
 
@@ -66,8 +66,8 @@ object ScreenState {
      * each other's match across rows.
      */
     fun diff(before: ScreenSnapshot, now: ScreenSnapshot): Diff {
-        val old = before.elements
-        val new = now.elements
+        val old = before.observeItems
+        val new = now.observeItems
         val oldUsed = BooleanArray(old.size)
         val newUsed = BooleanArray(new.size)
 
@@ -187,7 +187,7 @@ class ScreenStateStore {
     fun remember(snapshot: ScreenSnapshot, fingerprint: String) {
         val stripped = snapshot.copy(
             items = snapshot.items.map { if (it.ref == null) it else it.copy(ref = null) },
-            elements = snapshot.elements.map { if (it.ref == null) it else it.copy(ref = null) },
+            elements = snapshot.elements?.map { if (it.ref == null) it else it.copy(ref = null) },
         )
         held = Held(stripped, fingerprint)
     }

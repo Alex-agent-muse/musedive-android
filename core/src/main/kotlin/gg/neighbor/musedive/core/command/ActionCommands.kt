@@ -35,10 +35,10 @@ internal class ActionCommands(
             if (presented != held.fingerprint) {
                 return fail("stale element_index: fingerprint does not match the last report; call phone.observe again")
             }
-            val reported = held.snapshot.elements.getOrNull(elementIndex)
+            val reported = held.snapshot.observeItems.getOrNull(elementIndex)
                 ?: return fail("element_index $elementIndex is not in the last phone.observe report")
             // The screen may have moved since the report: only tap the same element near where it was reported.
-            val hit = ScreenState.relocate(reported, snap.elements)
+            val hit = ScreenState.relocate(reported, snap.observeItems)
                 ?: return fail("element $elementIndex is no longer on screen; call phone.observe again")
             target = hit
             Point(hit.centerX, hit.centerY)
