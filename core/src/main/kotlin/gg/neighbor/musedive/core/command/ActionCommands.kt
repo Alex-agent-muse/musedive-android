@@ -19,16 +19,26 @@ internal class ActionCommands(
     private val clock: Clock,
     private val results: ActionResults,
     private val owner: () -> OwnerPolicy,
+    private val store: ScreenStateStore,
 ) {
     /** With [focus], only taps and waits for quiet: `phone.type` reads the field next. */
     suspend fun tap(p: Params, focus: Boolean = false): JsonObject {
         val snap = results.readable() ?: return fail("could not read screen for label")
         var target: ScreenItem? = null
         val raw: Point = p.int("element_index")?.let { elementIndex ->
-            val reported = ScreenStateStore.last?.items?.getOrNull(elementIndex)
+            // The index is only meaningful against the report it came from: require that report's fingerprint,
+            // so a diff or a newer observe in between fails loudly instead of tapping a different element.
+            val held = store.held ?: return fail("element_index needs a prior phone.observe report")
+            val presented = p.string("fingerprint")?.trim()?.ifEmpty { null }
+                ?: p.string("since")?.trim()?.ifEmpty { null }
+                ?: return fail("element_index requires fingerprint (the fingerprint of the report element_index came from)")
+            if (presented != held.fingerprint) {
+                return fail("stale element_index: fingerprint does not match the last report; call phone.observe again")
+            }
+            val reported = held.snapshot.elements.getOrNull(elementIndex)
                 ?: return fail("element_index $elementIndex is not in the last phone.observe report")
-            // The report may be stale: only tap if the same element is still on screen, at its current position.
-            val hit = snap.items.firstOrNull { ScreenState.key(it) == ScreenState.key(reported) }
+            // The screen may have moved since the report: only tap the same element near where it was reported.
+            val hit = ScreenState.relocate(reported, snap.elements)
                 ?: return fail("element $elementIndex is no longer on screen; call phone.observe again")
             target = hit
             Point(hit.centerX, hit.centerY)
@@ -67,7 +77,7 @@ internal class ActionCommands(
             Settle.waitForQuiet(phone, clock, start)
             return LinkResult.ok(JsonObject(fields))
         }
-        return results.finish(start, before, fields, fixedMs)
+        return results.finish(start, before, fields, fixedMs, since = sinceOf(p))
     }
 
     suspend fun key(p: Params): JsonObject {
@@ -81,7 +91,7 @@ internal class ActionCommands(
             KeyAction.Enter -> phone.focusedField()?.let { phone.enter(it) }
             else -> phone.key(action, phone.focusedField())
         } ?: return fail("key failed: $name is not available on this screen (is a text field focused?)")
-        return results.finish(start, before, mapOf("key" to JsonPrimitive(name), "via" to JsonPrimitive(via)))
+        return results.finish(start, before, mapOf("key" to JsonPrimitive(name), "via" to JsonPrimitive(via)), since = sinceOf(p))
     }
 
     suspend fun swipe(p: Params): JsonObject {
@@ -104,7 +114,7 @@ internal class ActionCommands(
         if (!phone.swipe(from.x, from.y, to.x, to.y, SwipeGeometry.durationMs(p.int("speed")))) {
             return fail("swipe failed: the gesture could not be delivered")
         }
-        return results.finish(start, before)
+        return results.finish(start, before, since = sinceOf(p))
     }
 
     suspend fun back(): JsonObject {
@@ -146,8 +156,10 @@ internal class ActionCommands(
             "outcome" to JsonPrimitive("verified"),
             "reason" to JsonPrimitive("ok"),
         )
-        return results.finish(start, before, fields, verified = true)
+        return results.finish(start, before, fields, verified = true, since = sinceOf(p))
     }
+
+    private fun sinceOf(p: Params): String? = p.string("since")?.trim()?.ifEmpty { null }
 
     private suspend fun waitUntil(ms: Long, test: () -> Boolean): Boolean {
         val until = clock.nowMs() + ms

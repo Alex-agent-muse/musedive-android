@@ -15,7 +15,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * The shared tool surface must stay identical to MuseDive for iPhone's `MuseBridge.registeredCommands()` so the same
  * Muse instructions work on both phones. The table below is copied from the iPhone app (names, parameter names,
  * types, required or optional, timeouts). Android-only additions (local screen preprocessing) are listed separately
- * and must not change the shared tools' parameters, except the documented `phone.tap` `element_index` extra.
+ * and must not change the shared tools' parameters, except the documented Android extras (`phone.tap`
+ * `element_index`/`fingerprint`, and `since` diff results on tap/key/swipe).
  */
 class GadgetToolsTest {
     companion object {
@@ -32,14 +33,15 @@ class GadgetToolsTest {
             "phone.screen" to Triple(emptyMap(), mapOf("include_image" to "boolean", "upload" to "boolean"), 30000),
             "phone.tap" to Triple(emptyMap(), mapOf("x" to "number", "y" to "number", "label" to "string", "index" to "integer",
                 "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number",
-                // Android-only extra: tap an element index from the last phone.observe report.
-                "element_index" to "integer"), 45000),
+                // Android-only extras: tap an element index from the last phone.observe report (fingerprint-guarded),
+                // and diff action results via since.
+                "element_index" to "integer", "fingerprint" to "string", "since" to "string"), 45000),
             "phone.type" to Triple(mapOf("text" to "string"), mapOf("x" to "number", "y" to "number", "label" to "string",
                 "index" to "number", "enter" to "boolean", "clear" to "boolean", "refocus" to "boolean", "method" to "string"), 60000),
-            "phone.key" to Triple(mapOf("key" to "string"), emptyMap(), 15000),
+            "phone.key" to Triple(mapOf("key" to "string"), mapOf("since" to "string"), 15000),
             "phone.swipe" to Triple(emptyMap(), mapOf("direction" to "string", "from_x" to "number", "from_y" to "number",
-                "to_x" to "number", "to_y" to "number", "speed" to "integer"), 30000),
-            "phone.open" to Triple(mapOf("name" to "string"), emptyMap(), 45000),
+                "to_x" to "number", "to_y" to "number", "speed" to "integer", "since" to "string"), 30000),
+            "phone.open" to Triple(mapOf("name" to "string"), mapOf("since" to "string"), 45000),
             "phone.home" to Triple(emptyMap(), emptyMap(), 30000),
             "phone.back" to Triple(emptyMap(), emptyMap(), 20000),
             "phone.run" to Triple(mapOf("plan" to "string"), emptyMap(), 120000),

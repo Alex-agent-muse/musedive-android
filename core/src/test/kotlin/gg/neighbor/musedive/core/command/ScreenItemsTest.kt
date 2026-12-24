@@ -6,6 +6,7 @@ package gg.neighbor.musedive.core.command
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
@@ -78,6 +79,44 @@ class ScreenItemsTest {
         val b = a.copy(items = listOf(a.items.single().copy(checked = true)))
         assertFalse(TreeSignature.of(a) == TreeSignature.of(b))
         assertEquals(TreeSignature.of(a), TreeSignature.of(a.copy()))
+    }
+
+    @Test
+    fun emptyControlsOnlyInObserveAndNeverDeduped() {
+        val items = listOf(
+            ScreenItem("", 0.0, 0.0, 411.0, 800.0, scrollable = true, role = "RecyclerView"),
+            ScreenItem("", 350.0, 820.0, 400.0, 870.0, clickable = true, role = "ImageButton"),
+            box("Hello", 10.0, 100.0, 100.0, 130.0),
+        )
+        // Shared texts: labelled only, iPhone shape.
+        assertEquals(listOf("Hello"), ScreenItems.arrange(items, 411.0, 914.0).map { it.text })
+        // Observe: the scrollable container survives next to the icon button (empty text is not a repeat).
+        val observe = ScreenItems.arrange(items, 411.0, 914.0, forObserve = true)
+        assertEquals(3, observe.size)
+        assertTrue(observe.any { it.scrollable })
+        assertTrue(observe.any { it.clickable && it.text.isEmpty() })
+    }
+
+    @Test
+    fun labelsAggregateOntoClickableAncestor() {
+        val items = listOf(
+            ScreenItem("", 0.0, 800.0, 200.0, 860.0, clickable = true, role = "LinearLayout"),
+            box("Send", 20.0, 810.0, 80.0, 850.0),
+            box("Hello", 10.0, 100.0, 100.0, 130.0),
+        )
+        val observe = ScreenItems.arrange(items, 411.0, 914.0, forObserve = true)
+        assertEquals(2, observe.size)
+        val send = observe.single { it.text == "Send" }
+        assertTrue(send.clickable)
+        assertEquals(0.0, send.left)
+    }
+
+    @Test
+    fun capKeepsBottomNavigation() {
+        val many = (0 until 400).map { box("row $it", 0.0, it * 2.0, 100.0, it * 2.0 + 2) }
+        val out = ScreenItems.arrange(many, 411.0, 2000.0)
+        assertEquals(ScreenItems.MAX_ITEMS, out.size)
+        assertEquals("row 399", out.last().text)
     }
 
     @Test

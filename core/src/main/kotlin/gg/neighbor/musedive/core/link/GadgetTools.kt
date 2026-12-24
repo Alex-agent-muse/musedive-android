@@ -36,7 +36,8 @@ object GadgetTools {
             "Read the locally preprocessed screen state without any image: indexed elements (i, text, role, x, y centre " +
                 "to tap, w, h, clickable/scrollable/editable/focused/checked/selected flags) and a state fingerprint. " +
                 "Pass the last fingerprint as since: unchanged screens return changed=false with no elements, changed " +
-                "ones return only added/removed elements (diff=true). Prefer this over phone.screen; request an image " +
+                "ones return a diff (added/changed_elements carry i = index in the new full list, removed is old " +
+                "indices, scrolled.dy for a uniform list scroll). Prefer this over phone.screen; request an image " +
                 "only for icons or pictures the tree cannot describe.", 30000,
             optional = {
                 param("since", "string", "Fingerprint from the previous phone.observe (or phone.screen) report.")
@@ -48,7 +49,9 @@ object GadgetTools {
                 param("y", "number", "Vertical coordinate in dp (0..height, e.g. 0..914).")
                 param("label", "string", "Visible text label to locate and tap instead of x,y.")
                 param("index", "integer", "0-based match index when multiple labels match (default 0).")
-                param("element_index", "integer", "Index i from the last full phone.observe report; fails if that element is no longer on screen.")
+                param("element_index", "integer", "Index i from the last phone.observe report; requires fingerprint.")
+                param("fingerprint", "string", "Fingerprint of the report element_index came from; stale indexes fail instead of tapping the wrong element.")
+                param("since", "string", "Last report fingerprint: result carries the diff instead of full texts.")
                 param("double", "boolean", "Double-tap instead of single tap (default false).")
                 param("long_press_ms", "integer", "Long-press duration in ms (100..2000).")
                 param("wait_s", "number", "Fixed delay in seconds (0.1-5); omit to wait until the screen settles (recommended).")
@@ -73,7 +76,8 @@ object GadgetTools {
                         "paste and ime (Android 13 or later). iPhone names map: keyboard_ext to set_text, clipboard_hop to paste, hid and romaji to ime.")
             })
         tool("phone.key", "Press a key or shortcut (e.g. enter, backspace, back, home, recents, notifications, ctrl+a, ctrl+v).$RESULT", 15000,
-            required = { param("key", "string", "Key name or modifier combo joined by +.") })
+            required = { param("key", "string", "Key name or modifier combo joined by +.") },
+            optional = { param("since", "string", "Last report fingerprint: result carries the diff instead of full texts.") })
         tool("phone.swipe", "Swipe by direction or from (from_x, from_y) to (to_x, to_y) in dp.$RESULT", 30000,
             optional = {
                 param("direction", "string", "Scroll/swipe direction: down, up, left, right.")
@@ -82,13 +86,15 @@ object GadgetTools {
                 param("to_x", "number", "End x in dp.")
                 param("to_y", "number", "End y in dp.")
                 param("speed", "integer", "Gesture speed 1..40 (default 12).")
+                param("since", "string", "Last report fingerprint: result carries the diff instead of full texts.")
             })
         tool("phone.open", "Open an installed app by its launcher name or package name.$RESULT", 45000,
             required = {
                 param("name", "string",
                     "App name as shown under its icon on this phone, or its package name (e.g. com.android.settings). " +
                         "System apps follow the phone's language (設定 for Settings).")
-            })
+            },
+            optional = { param("since", "string", "Last report fingerprint: result carries the diff instead of full texts.") })
         tool("phone.home", "Go to the Home screen.$RESULT", 30000)
         tool("phone.back", "Press Android Back.$RESULT", 20000)
         tool("phone.run",

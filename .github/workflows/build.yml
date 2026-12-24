@@ -23,6 +23,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Core unit tests
+        run: ./gradlew :core:test --stacktrace
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 

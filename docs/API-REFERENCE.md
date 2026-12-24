@@ -65,11 +65,16 @@ Locally preprocessed screen state, never an image. Params: `since` (string, fing
 `fingerprint`, `changed`, `package`, `keyboard_visible` when true, and one of: `elements` (full list of
 `{i, text?, role?, x, y, w, h, clickable?, scrollable?, editable?, focused?, checked?, selected?, enabled?,
 hint?, password?}`, including unlabelled clickable/scrollable widgets), nothing (when `since` equals the current
-fingerprint, `changed: false`), or `added`/`removed` with `diff: true` (indexes are within each list). Passing
-`since` back makes an unchanged screen cost almost nothing and a changed one cost only the diff. `phone.tap`
-accepts `element_index` (the `i` from the last full observe) and fails if that element left the screen.
-`phone.screen` payloads also carry `fingerprint`, and its `texts` entries may add `clickable`, `scrollable`,
-`enabled: false` and `role`.
+fingerprint, `changed: false`), or a diff with `diff: true`: `added`/`changed_elements` entries carry `i` = index
+in the NEW full list, `removed` is an array of old-list indices, and `scrolled: {dy}` reports a uniform list
+scroll (shift surviving elements' y by dy). A diff larger than half the screen is replaced by the full list.
+Payloads also carry `settled`. Passing `since` back makes an unchanged screen cost almost nothing and a changed
+one cost only the diff. `phone.tap` accepts `element_index` (the `i` from the last observe report) together with
+`fingerprint` (that report's fingerprint, required): a stale index fails instead of tapping the wrong element,
+and the element must still be near its reported position. `phone.screen` payloads also carry `fingerprint` and
+are remembered as a report; its `texts` keep the iPhone shape (labelled items only — unlabelled controls appear
+only in observe `elements`, with descendant labels aggregated onto their clickable ancestor). Action results
+(tap/swipe/key/open) carry `fingerprint`; pass `since` to get the diff instead of the full `texts`.
 
 ### `camera.capture` (30 s)
 

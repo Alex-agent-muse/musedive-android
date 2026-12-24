@@ -59,10 +59,13 @@ fingerprint）、`full`（boolean，默认 false）。载荷：`width`、`height
 `package`、键盘显示时的 `keyboard_visible`，以及三者之一：`elements`（完整列表
 `{i, text?, role?, x, y, w, h, clickable?, scrollable?, editable?, focused?, checked?, selected?, enabled?,
 hint?, password?}`，含无文字的可点/可滚动控件）、无列表（`since` 与当前 fingerprint 相同，`changed: false`）、
-或带 `diff: true` 的 `added`/`removed`（索引为各自列表内的位置）。把 fingerprint 以 `since` 传回，未变化的
-屏幕几乎零成本，变化的只付 diff。`phone.tap` 接受 `element_index`（上一次完整 observe 的 `i`），元素已离开
-屏幕时报错。`phone.screen` 载荷也带 `fingerprint`，其 `texts` 条目可带 `clickable`、`scrollable`、
-`enabled: false` 与 `role`。
+或带 `diff: true` 的 diff：`added`/`changed_elements` 条目的 `i` 是在新完整列表中的索引，`removed` 是旧列表
+索引数组，`scrolled: {dy}` 表示列表整体滚动（存活元素 y 偏移 dy）。diff 超过半屏时改回完整列表。载荷还带
+`settled`。把 fingerprint 以 `since` 传回，未变化的屏幕几乎零成本，变化的只付 diff。`phone.tap` 接受
+`element_index`（上一次 observe 报告的 `i`）并必须同时带 `fingerprint`（该报告的 fingerprint）：过期索引直接
+报错、不会点错元素，且元素须仍在报告位置附近。`phone.screen` 载荷也带 `fingerprint` 并会被记为一份报告；
+其 `texts` 保持 iPhone 形状（只有带文字条目——无文字控件只出现在 observe 的 `elements` 里，后代文字聚合到
+可点祖先上）。动作结果（tap/swipe/key/open）带 `fingerprint`；传 `since` 可只拿 diff、不拿完整 `texts`。
 
 ### `camera.capture` (30 s)
 

@@ -41,10 +41,11 @@ class PhoneDispatcher(
     val trace: CommandTrace = CommandTrace(),
 ) {
     private val gate = CommandGate()
-    private val results = ActionResults(phone, clock, owner)
-    private val actions = ActionCommands(phone, clock, results, owner)
+    private val store = ScreenStateStore()
+    private val results = ActionResults(phone, clock, owner, store)
+    private val actions = ActionCommands(phone, clock, results, owner, store)
     private val typing = TypeCommand(phone, clock, results, actions)
-    private val screens = ScreenCommands(phone, results, owner, museConnected, upload)
+    private val screens = ScreenCommands(phone, clock, results, store, owner, museConnected, upload)
     @Volatile private var running: Deferred<JsonObject>? = null
     @Volatile private var stopping = false
 

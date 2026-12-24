@@ -41,10 +41,13 @@ data class ScreenItem(
 data class ScreenSnapshot(
     val width: Double,
     val height: Double,
+    /** The iPhone-shaped texts: labelled items only, never empty-text controls. */
     val items: List<ScreenItem>,
     val packageName: String? = null,
     val keyboardVisible: Boolean = false,
     val visiblePackages: Set<String> = setOfNotNull(packageName),
+    /** The observe list: [items] plus unlabelled clickable/scrollable controls, labels aggregated onto ancestors. */
+    val elements: List<ScreenItem> = items,
 )
 
 /** Turns the reader's raw nodes into the `texts` Muse gets: the iPhone's `{text, x, y, w, h}` shape and order. */
@@ -54,14 +57,60 @@ object ScreenItems {
     const val PASSWORD_TEXT = "[password field]"
     /** Texts whose centres are within this share of the screen height count as one row (the iPhone's 0.015). */
     const val ROW_SHARE = 0.015
+    /** Items kept from the end of an over-long list, so truncation never drops the bottom navigation. */
+    const val TAIL_ITEMS = 24
+    /** A clickable box covering more than this share of the screen is a page, not a label host. */
+    const val MAX_HOST_SHARE = 0.5
 
-    fun arrange(raw: List<ScreenItem>, width: Double, height: Double): List<ScreenItem> {
+    /**
+     * [forObserve] keeps unlabelled clickable/scrollable controls (icon buttons, lists) and aggregates descendant
+     * labels onto their clickable ancestor; the shared `texts` path keeps labelled items only, as on iPhone.
+     */
+    fun arrange(raw: List<ScreenItem>, width: Double, height: Double, forObserve: Boolean = false): List<ScreenItem> {
         val cleaned = raw.mapNotNull { clip(it, width, height) }
             .map { if (it.password) it.copy(text = PASSWORD_TEXT) else it }
             .map { it.copy(text = shortened(it.text.trim())) }
-            .filter { it.text.isNotEmpty() || it.clickable || it.scrollable }
-        return ordered(withoutRepeats(cleaned), height).take(MAX_ITEMS)
+            .filter { it.text.isNotEmpty() || (forObserve && (it.clickable || it.scrollable)) }
+        val aggregated = if (forObserve) aggregateLabels(cleaned, width, height) else cleaned
+        return capped(ordered(withoutRepeats(aggregated), height))
     }
+
+    /**
+     * The common Android shape is a clickable container wrapping a non-clickable label: report one item (the
+     * container, now labelled) instead of two. A label is absorbed by the smallest unlabelled clickable box that
+     * contains it, unless that box covers most of the screen (a page, not a button). Labels that are themselves
+     * interactive are never absorbed.
+     */
+    private fun aggregateLabels(items: List<ScreenItem>, width: Double, height: Double): List<ScreenItem> {
+        val hosts = items.indices.filter { i ->
+            val it = items[i]
+            it.text.isEmpty() && it.clickable && it.width * it.height < width * height * MAX_HOST_SHARE
+        }
+        if (hosts.isEmpty()) return items
+        val absorbed = mutableSetOf<Int>()
+        val labels = mutableMapOf<Int, MutableList<ScreenItem>>()
+        for ((index, label) in items.withIndex()) {
+            if (label.text.isEmpty() || label.clickable || label.scrollable || label.editable) continue
+            val host = hosts.filter { h ->
+                val box = items[h]
+                h != index && box.left <= label.left && box.top <= label.top &&
+                    box.right >= label.right && box.bottom >= label.bottom
+            }.minByOrNull { items[it].width * items[it].height } ?: continue
+            absorbed += index
+            labels.getOrPut(host) { mutableListOf() } += label
+        }
+        if (absorbed.isEmpty()) return items
+        return items.withIndex().filter { it.index !in absorbed }.map { (index, item) ->
+            labels[index]?.let { parts ->
+                item.copy(text = shortened(parts.sortedBy { it.top }.joinToString(" ") { it.text }))
+            } ?: item
+        }
+    }
+
+    /** Cap the list without losing the bottom navigation: keep the head and the tail. */
+    private fun capped(items: List<ScreenItem>): List<ScreenItem> =
+        if (items.size <= MAX_ITEMS) items
+        else items.take(MAX_ITEMS - TAIL_ITEMS) + items.takeLast(TAIL_ITEMS)
 
     fun toJson(items: List<ScreenItem>): JsonArray = JsonArray(items.map(::entry))
 
@@ -77,10 +126,6 @@ object ScreenItems {
         if (item.selected) put("selected", JsonPrimitive(true))
         if (item.hint) put("hint", JsonPrimitive(true))
         if (item.password) put("password", JsonPrimitive(true))
-        if (item.clickable) put("clickable", JsonPrimitive(true))
-        if (item.scrollable) put("scrollable", JsonPrimitive(true))
-        if (!item.enabled) put("enabled", JsonPrimitive(false))
-        item.role?.let { put("role", JsonPrimitive(it)) }
     }
 
     private fun shortened(text: String) = if (text.length > MAX_CHARS) text.take(MAX_CHARS - 1) + "…" else text
@@ -96,7 +141,7 @@ object ScreenItems {
 
     /** A container repeating a text inside its own box adds nothing: the innermost box stays (first one on a tie). */
     private fun withoutRepeats(items: List<ScreenItem>): List<ScreenItem> = items.filterIndexed { i, outer ->
-        items.withIndex().none { (j, inner) ->
+        outer.text.isEmpty() || items.withIndex().none { (j, inner) ->
             j != i && inner.text == outer.text &&
                 outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom &&
                 (inner.width < outer.width || inner.height < outer.height || j < i)
@@ -119,10 +164,10 @@ object ScreenItems {
     }
 }
 
-/** A fingerprint of what is on the screen, to tell whether an action changed it. */
+/**
+ * Whether an action changed the screen: the same definition as [ScreenState.fingerprint] (ordered label/role/flag
+ * sequence, no coordinates), so `screen_changed` and observe's `changed` can never contradict each other.
+ */
 object TreeSignature {
-    fun of(snapshot: ScreenSnapshot): Int = snapshot.items.map {
-        listOf(it.text, it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt(),
-            it.checked, it.selected, it.focused)
-    }.hashCode() * 31 + (snapshot.packageName?.hashCode() ?: 0)
+    fun of(snapshot: ScreenSnapshot): Int = ScreenState.fingerprint(snapshot).hashCode()
 }

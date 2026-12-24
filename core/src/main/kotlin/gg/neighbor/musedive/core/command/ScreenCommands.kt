@@ -14,7 +14,9 @@ import kotlinx.serialization.json.JsonPrimitive
 /** `phone.screen`, `phone.observe`, `camera.capture` and `device.health`. */
 internal class ScreenCommands(
     private val phone: PhoneActions,
+    private val clock: Clock,
     private val results: ActionResults,
+    private val store: ScreenStateStore,
     private val owner: () -> OwnerPolicy,
     private val museConnected: () -> Boolean,
     /** Stores a JPEG in the owner's Muse VM; returns its path there, or null. */
@@ -22,6 +24,8 @@ internal class ScreenCommands(
 ) {
     suspend fun screen(p: Params): JsonObject {
         val snap = results.readable() ?: return fail("could not read the screen")
+        // Remembered like an observe report, so its fingerprint works as `since` / tap `fingerprint`.
+        store.remember(snap, ScreenState.fingerprint(snap))
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
@@ -54,6 +58,12 @@ internal class ScreenCommands(
      * `element_index`.
      */
     suspend fun observe(p: Params): JsonObject {
+        // Do not read mid-animation: if events arrived within the quiet window, wait for it to pass (bounded).
+        val deadline = clock.nowMs() + OBSERVE_SETTLE_CAP_MS
+        while (clock.nowMs() - phone.lastEventMs() < Settle.QUIET_MS && clock.nowMs() < deadline) {
+            clock.sleep(Settle.POLL_MS)
+        }
+        val settled = clock.nowMs() - phone.lastEventMs() >= Settle.QUIET_MS
         val snap = results.readable() ?: return fail("could not read the screen")
         val fingerprint = ScreenState.fingerprint(snap)
         val since = p.string("since")?.trim()?.ifEmpty { null }
@@ -62,23 +72,28 @@ internal class ScreenCommands(
             "height" to JsonPrimitive(snap.height.roundToInt()),
             "fingerprint" to JsonPrimitive(fingerprint),
             "changed" to JsonPrimitive(since == null || since != fingerprint),
+            "settled" to JsonPrimitive(settled),
         )
         snap.packageName?.let { payload["package"] = JsonPrimitive(it) }
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
-        val previous = ScreenStateStore.last
+        val previous = store.held
+        val diff = if (p.flag("full") != true && since != null && since != fingerprint &&
+            previous != null && previous.fingerprint == since
+        ) ScreenState.diff(previous.snapshot, snap) else null
         when {
-            p.flag("full") == true || since == null -> payload["elements"] = ScreenState.elements(snap.items)
-            since == fingerprint -> Unit // Unchanged: the fingerprint alone is the whole report.
-            previous != null && ScreenStateStore.lastFingerprint == since -> {
-                val diff = ScreenState.diff(previous, snap)
-                payload["added"] = ScreenState.elements(diff.added)
-                payload["removed"] = ScreenState.elements(diff.removed)
-                // Indexes in a diff are positions within added/removed, not the full list; say so.
+            since != null && since == fingerprint && p.flag("full") != true ->
+                Unit // Unchanged: the fingerprint alone is the whole report.
+            // A diff bigger than half the screen costs more than the full list; send the full list.
+            diff != null && diff.entries * 2 <= snap.elements.size -> {
                 payload["diff"] = JsonPrimitive(true)
+                payload["added"] = ScreenState.indexed(diff.added)
+                if (diff.changed.isNotEmpty()) payload["changed_elements"] = ScreenState.indexed(diff.changed)
+                payload["removed"] = kotlinx.serialization.json.JsonArray(diff.removed.map { JsonPrimitive(it) })
+                diff.scrolledDy?.let { payload["scrolled"] = JsonObject(mapOf("dy" to JsonPrimitive(it))) }
             }
-            else -> payload["elements"] = ScreenState.elements(snap.items)
+            else -> payload["elements"] = ScreenState.elements(snap.elements)
         }
-        ScreenStateStore.remember(snap, fingerprint)
+        store.remember(snap, fingerprint)
         return LinkResult.ok(JsonObject(payload))
     }
 
@@ -144,5 +159,7 @@ internal class ScreenCommands(
         const val INLINE_JPEG_BUDGET = 190_000
         private val FALLBACK_QUALITIES = listOf(0.5, 0.35)
         private const val FALLBACK_SIDE = 512
+        /** Observe waits at most this long for a quiet screen before reading anyway (settled=false). */
+        private const val OBSERVE_SETTLE_CAP_MS = 1_000L
     }
 }

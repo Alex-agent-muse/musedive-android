@@ -43,7 +43,10 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             covering += bounds
         }
         val active = service.rootInActiveWindow?.packageName?.toString()
-        return ScreenSnapshot(size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages)
+        return ScreenSnapshot(
+            size.x, size.y, ScreenItems.arrange(raw, size.x, size.y), active, keyboard, packages,
+            elements = ScreenItems.arrange(raw, size.x, size.y, forObserve = true),
+        )
     }
 
     /** The window being read: its bounds, the windows above it and its app. */
