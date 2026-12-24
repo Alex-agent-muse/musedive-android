@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Muse instructions work on both phones. The table below is copied from the iPhone app (names, parameter names,
  * types, required or optional, timeouts). Android-only additions (local screen preprocessing) are listed separately
  * and must not change the shared tools' parameters, except the documented Android extras (`phone.tap`
- * `element_index`/`fingerprint`, and `since` diff results on tap/key/swipe).
+ * `element_id`/`fingerprint`, and `since` diff results on tap/key/swipe/open).
  */
 class GadgetToolsTest {
     companion object {
@@ -33,9 +33,9 @@ class GadgetToolsTest {
             "phone.screen" to Triple(emptyMap(), mapOf("include_image" to "boolean", "upload" to "boolean"), 30000),
             "phone.tap" to Triple(emptyMap(), mapOf("x" to "number", "y" to "number", "label" to "string", "index" to "integer",
                 "double" to "boolean", "long_press_ms" to "integer", "wait_s" to "number",
-                // Android-only extras: tap an element index from the last phone.observe report (fingerprint-guarded),
+                // Android-only extras: tap an element id from the last phone.observe report (fingerprint-guarded),
                 // and diff action results via since.
-                "element_index" to "integer", "fingerprint" to "string", "since" to "string"), 45000),
+                "element_id" to "integer", "fingerprint" to "string", "since" to "string"), 45000),
             "phone.type" to Triple(mapOf("text" to "string"), mapOf("x" to "number", "y" to "number", "label" to "string",
                 "index" to "number", "enter" to "boolean", "clear" to "boolean", "refocus" to "boolean", "method" to "string"), 60000),
             "phone.key" to Triple(mapOf("key" to "string"), mapOf("since" to "string"), 15000),

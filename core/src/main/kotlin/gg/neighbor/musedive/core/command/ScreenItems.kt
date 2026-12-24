@@ -30,11 +30,25 @@ data class ScreenItem(
     val ref: Any? = null,
     /** The package of the window the text is in, when known. */
     val app: String? = null,
+    /** The view's resource id without its package (`search_button`), when the app exposes one. */
+    val viewId: String? = null,
 ) {
     val centerX get() = (left + right) / 2
     val centerY get() = (top + bottom) / 2
     val width get() = right - left
     val height get() = bottom - top
+
+    /**
+     * What makes this the same element across reads: label, role, resource id and state flags, never coordinates.
+     * The resource id tells unlabelled controls apart (two icon buttons are otherwise the same "|ImageButton").
+     * Computed once per item: fingerprint, diff and tap all compare it.
+     */
+    val key: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        listOf(
+            text, role.orEmpty(), viewId.orEmpty(),
+            clickable, scrollable, editable, checked, selected, focused, enabled, hint, password,
+        ).joinToString("|")
+    }
 }
 
 /** What the screen shows right now, in dp. [packageName] is the active window's app; [visiblePackages] every window's. */
@@ -82,7 +96,8 @@ object ScreenItems {
      * The common Android shape is a clickable container wrapping a non-clickable label: report one item (the
      * container, now labelled) instead of two. A label is absorbed by the smallest unlabelled clickable box that
      * contains it, unless that box covers most of the screen (a page, not a button). Labels that are themselves
-     * interactive are never absorbed.
+     * interactive are never absorbed. The container takes over its labels' checked/selected state too: the row is
+     * what the agent taps, and the tick usually sits on the inner CheckedTextView.
      */
     private fun aggregateLabels(items: List<ScreenItem>, width: Double, height: Double): List<ScreenItem> {
         val hosts = items.indices.filter { i ->
@@ -105,7 +120,11 @@ object ScreenItems {
         if (absorbed.isEmpty()) return items
         return items.withIndex().filter { it.index !in absorbed }.map { (index, item) ->
             labels[index]?.let { parts ->
-                item.copy(text = shortened(parts.sortedBy { it.top }.joinToString(" ") { it.text }))
+                item.copy(
+                    text = shortened(parts.sortedBy { it.top }.joinToString(" ") { it.text }),
+                    checked = item.checked || parts.any { it.checked },
+                    selected = item.selected || parts.any { it.selected },
+                )
             } ?: item
         }
     }
@@ -168,9 +187,14 @@ object ScreenItems {
 }
 
 /**
- * Whether an action changed the screen: the same definition as [ScreenState.fingerprint] (ordered label/role/flag
- * sequence, no coordinates), so `screen_changed` and observe's `changed` can never contradict each other.
+ * Whether an action changed what the screen shows, positions included: a list that scrolled by exactly one row of
+ * identical entries, or a page that only shifted, did change. Used for `screen_changed` and by the plan executor's
+ * wait conditions. [ScreenState.fingerprint] is deliberately coarser (no coordinates), so the two differ on a pure
+ * displacement; observe reports that case as `moved`/`scrolled`.
  */
 object TreeSignature {
-    fun of(snapshot: ScreenSnapshot): Int = ScreenState.fingerprint(snapshot).hashCode()
+    fun of(snapshot: ScreenSnapshot): Int = snapshot.items.map {
+        listOf(it.text, it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt(),
+            it.checked, it.selected, it.focused)
+    }.hashCode() * 31 + (snapshot.packageName?.hashCode() ?: 0)
 }

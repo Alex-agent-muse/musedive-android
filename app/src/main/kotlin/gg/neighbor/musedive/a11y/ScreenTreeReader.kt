@@ -97,6 +97,8 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             role = node.className?.toString()?.substringAfterLast('.')?.takeIf { it.isNotBlank() },
             ref = node,
             app = scope.app,
+            // Null unless the service asks for ids (flagReportViewIds) and the view has one.
+            viewId = node.viewIdResourceName?.substringAfter(":id/")?.takeIf { it.isNotBlank() },
         )
     }
 

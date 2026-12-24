@@ -24,13 +24,15 @@ internal class ScreenCommands(
 ) {
     suspend fun screen(p: Params): JsonObject {
         val snap = results.readable() ?: return fail("could not read the screen")
-        // Remembered like an observe report, so its fingerprint works as `since` / tap `fingerprint`.
-        store.remember(snap, ScreenState.fingerprint(snap))
+        // Remembered so its fingerprint works as `since`; its texts carry no element ids, so the next observe
+        // answers that `since` with the full list, and phone.tap element_id does not accept this fingerprint.
+        val tracked = store.track(snap)
+        store.remember(tracked, indexed = false)
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
             "texts" to ScreenItems.toJson(snap.items),
-            "fingerprint" to JsonPrimitive(ScreenState.fingerprint(snap)),
+            "fingerprint" to JsonPrimitive(tracked.fingerprint),
         )
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
         val inline = p.flag("include_image") != false
@@ -53,9 +55,10 @@ internal class ScreenCommands(
     /**
      * `phone.observe`: the locally preprocessed screen state, never an image. With `since` set to the fingerprint
      * of the last report, an unchanged screen answers with no element list, and a changed one with only the
-     * added/removed elements when that report is still the one held locally; otherwise the full indexed list.
+     * difference when that report is still the one held locally and carried element ids; otherwise the full list.
+     * A screen whose elements only moved has the same fingerprint and is still reported (`moved`/`scrolled`).
      * `full=true` forces the full list. The report is remembered for the next diff and for `phone.tap`
-     * `element_index`.
+     * `element_id`. See [ScreenStateStore.report].
      */
     suspend fun observe(p: Params): JsonObject {
         // Do not read mid-animation: if events arrived within the quiet window, wait for it to pass (bounded).
@@ -65,35 +68,16 @@ internal class ScreenCommands(
         }
         val settled = clock.nowMs() - phone.lastEventMs() >= Settle.QUIET_MS
         val snap = results.readable() ?: return fail("could not read the screen")
-        val fingerprint = ScreenState.fingerprint(snap)
         val since = p.string("since")?.trim()?.ifEmpty { null }
         val payload = linkedMapOf<String, JsonElement>(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
-            "fingerprint" to JsonPrimitive(fingerprint),
-            "changed" to JsonPrimitive(since == null || since != fingerprint),
-            "settled" to JsonPrimitive(settled),
         )
-        snap.packageName?.let { payload["package"] = JsonPrimitive(it) }
+        store.report(payload, snap, since, full = p.flag("full") == true)
+        payload["settled"] = JsonPrimitive(settled)
+        // The owner blocked the app, not just its contents: its name is not reported either.
+        snap.packageName?.takeIf { it !in owner().blockedPackages }?.let { payload["package"] = JsonPrimitive(it) }
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
-        val previous = store.held
-        val diff = if (p.flag("full") != true && since != null && since != fingerprint &&
-            previous != null && previous.fingerprint == since
-        ) ScreenState.diff(previous.snapshot, snap) else null
-        when {
-            since != null && since == fingerprint && p.flag("full") != true ->
-                Unit // Unchanged: the fingerprint alone is the whole report.
-            // A diff bigger than half the screen costs more than the full list; send the full list.
-            diff != null && diff.entries * 2 <= snap.observeItems.size -> {
-                payload["diff"] = JsonPrimitive(true)
-                payload["added"] = ScreenState.indexed(diff.added)
-                if (diff.changed.isNotEmpty()) payload["changed_elements"] = ScreenState.indexed(diff.changed)
-                payload["removed"] = kotlinx.serialization.json.JsonArray(diff.removed.map { JsonPrimitive(it) })
-                diff.scrolledDy?.let { payload["scrolled"] = JsonObject(mapOf("dy" to JsonPrimitive(it))) }
-            }
-            else -> payload["elements"] = ScreenState.elements(snap.observeItems)
-        }
-        store.remember(snap, fingerprint)
         return LinkResult.ok(JsonObject(payload))
     }
 

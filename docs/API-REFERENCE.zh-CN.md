@@ -54,18 +54,35 @@ MuseDive 没有自己的服务器。它以 gadget「MuseDive Android」的身份
 
 ### `phone.observe`（30 s，仅 Android）
 
-本地预处理后的屏幕状态，永不带图像。参数：`since`（string，上一次 `phone.observe`/`phone.screen` 报告的
-fingerprint）、`full`（boolean，默认 false）。载荷：`width`、`height`（dp）、`fingerprint`、`changed`、
-`package`、键盘显示时的 `keyboard_visible`，以及三者之一：`elements`（完整列表
-`{i, text?, role?, x, y, w, h, clickable?, scrollable?, editable?, focused?, checked?, selected?, enabled?,
-hint?, password?}`，含无文字的可点/可滚动控件）、无列表（`since` 与当前 fingerprint 相同，`changed: false`）、
-或带 `diff: true` 的 diff：`added`/`changed_elements` 条目的 `i` 是在新完整列表中的索引，`removed` 是旧列表
-索引数组，`scrolled: {dy}` 表示列表整体滚动（存活元素 y 偏移 dy）。diff 超过半屏时改回完整列表。载荷还带
-`settled`。把 fingerprint 以 `since` 传回，未变化的屏幕几乎零成本，变化的只付 diff。`phone.tap` 接受
-`element_index`（上一次 observe 报告的 `i`）并必须同时带 `fingerprint`（该报告的 fingerprint）：过期索引直接
-报错、不会点错元素，且元素须仍在报告位置附近。`phone.screen` 载荷也带 `fingerprint` 并会被记为一份报告；
-其 `texts` 保持 iPhone 形状（只有带文字条目——无文字控件只出现在 observe 的 `elements` 里，后代文字聚合到
-可点祖先上）。动作结果（tap/swipe/key/open）带 `fingerprint`；传 `since` 可只拿 diff、不拿完整 `texts`。
+本地预处理后的屏幕状态，永不带图像。参数：`since`（string，上一次报告的 fingerprint）、`full`（boolean，
+默认 false）。载荷：`width`、`height`（dp）、`fingerprint`、`changed`、`settled`、`package`（主人屏蔽的应用不
+返回）、键盘显示时的 `keyboard_visible`，以及下面三者之一：
+
+- `elements`：完整列表 `{id, text?, role?, res?, x, y, w, h, clickable?, scrollable?, editable?, focused?,
+  checked?, selected?, enabled?, hint?, password?}`，含无文字的可点/可滚动控件。`res` 是控件的资源 id，只在
+  无文字且应用提供时给出。
+- 无列表，`changed: false`：`since` 是上一次报告，且没有任何变化或位移。
+- diff，带 `diff: true`：`added` 和 `changed_elements` 是完整条目，`removed` 是 id 数组，
+  `scrolled: {dy, ids}` 列出跟着滚动的元素（把它们的 `y` 加上 `dy`），`moved` 给出位置变了但仍是同一个的
+  元素 `{id, x, y, w, h}`。diff 超过半屏时改回完整列表。
+
+**元素 id。** 手机给每个元素发一个 `id`，只要还能跟踪到这个元素（文字、角色、资源 id、状态相同；滚动、位移、
+状态或文字变化都算），下一次报告就沿用。id 不会重复使用：旧 id 要么仍指同一个元素，要么已不存在。
+
+**fingerprint。** 覆盖包名、键盘和按顺序排列的各元素的文字/角色/资源 id/状态，不含坐标。状态栏（56 dp 以上的
+System UI）和只是时钟或计时的文字（`12:34`、`0:15 / 3:20`）不计入，所以时钟跳动不算变化。只发生位移的元素
+fingerprint 不变；位移超过约 8 dp 仍会报告为 `scrolled` 或 `moved`，并且 `changed: true`。
+
+**哪些报告带 id。** `phone.observe`，以及带 `since` 的动作结果。`phone.screen` 和不带 `since` 的动作结果返回
+`texts`（iPhone 形状：只有带文字条目，没有 id）和 `fingerprint`；把这个 fingerprint 作为 `since` 传回，得到
+`changed: false` 或完整 `elements`，不会是 diff。
+
+**按 id 点击。** `phone.tap` 接受 `element_id`，并必须同时带 `fingerprint`：上一次报告的 fingerprint，且那次
+报告必须带 id。手机把它与本地保存的报告比较，再与此刻的屏幕比较；任一不同则返回 `stale element_id: …`，
+不点击。否则点击该元素现在所在的位置，即使它在报告之后移动过。
+
+**动作结果。** tap/swipe/key/open 的结果带 `fingerprint`；带 `since` 时按 observe 的方式描述屏幕
+（`changed: false`、diff 或 `elements`），不返回完整 `texts`。
 
 ### `camera.capture` (30 s)
 

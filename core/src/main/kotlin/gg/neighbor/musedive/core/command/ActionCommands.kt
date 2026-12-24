@@ -25,21 +25,26 @@ internal class ActionCommands(
     suspend fun tap(p: Params, focus: Boolean = false): JsonObject {
         val snap = results.readable() ?: return fail("could not read screen for label")
         var target: ScreenItem? = null
-        val raw: Point = p.int("element_index")?.let { elementIndex ->
-            // The index is only meaningful against the report it came from: require that report's fingerprint,
-            // so a diff or a newer observe in between fails loudly instead of tapping a different element.
-            val held = store.held ?: return fail("element_index needs a prior phone.observe report")
+        if (p.int("element_index") != null) return fail("element_index is no longer supported: use element_id (the id from phone.observe) with fingerprint")
+        val raw: Point = p.int("element_id")?.let { elementId ->
+            // An id is only meaningful against a report that showed it: phone.screen and plain action results
+            // carry texts without ids, so their fingerprints are not accepted here.
+            val held = store.held?.takeIf { it.indexed }
+                ?: return fail("element_id needs a report that listed element ids; call phone.observe first")
             val presented = p.string("fingerprint")?.trim()?.ifEmpty { null }
                 ?: p.string("since")?.trim()?.ifEmpty { null }
-                ?: return fail("element_index requires fingerprint (the fingerprint of the report element_index came from)")
+                ?: return fail("element_id requires fingerprint (the fingerprint of the report element_id came from)")
             if (presented != held.fingerprint) {
-                return fail("stale element_index: fingerprint does not match the last report; call phone.observe again")
+                return fail("stale element_id: fingerprint does not match the last report; call phone.observe again")
             }
-            val reported = held.snapshot.observeItems.getOrNull(elementIndex)
-                ?: return fail("element_index $elementIndex is not in the last phone.observe report")
-            // The screen may have moved since the report: only tap the same element near where it was reported.
-            val hit = ScreenState.relocate(reported, snap.observeItems)
-                ?: return fail("element $elementIndex is no longer on screen; call phone.observe again")
+            // The report may be old: the screen must still be the one it described.
+            if (ScreenState.fingerprint(snap) != held.fingerprint) {
+                return fail("stale element_id: the screen changed since that report; call phone.observe again")
+            }
+            if (elementId !in held.ids) return fail("element_id $elementId is not in the last phone.observe report")
+            // Same fingerprint, so the same elements in the same order: tap this one where it is now.
+            val hit = held.locate(elementId, snap.observeItems)
+                ?: return fail("element $elementId is no longer on screen; call phone.observe again")
             target = hit
             Point(hit.centerX, hit.centerY)
         } ?: p.label()?.let { label ->

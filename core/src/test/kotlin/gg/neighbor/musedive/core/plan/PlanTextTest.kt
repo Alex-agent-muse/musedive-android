@@ -164,6 +164,14 @@ class PlanTextTest {
     }
 
     @Test
+    fun halfwidthKanaWithItsVoicingMarkIsOneCharacter() {
+        // The same on every Java version the tests run on (17 in CI) and on the phone.
+        assertEquals(listOf("ｶﾞ", "ﾊﾟ", "ｱ"), PlanChars.graphemes("ｶﾞﾊﾟｱ"))
+        assertEquals(40, PlanChars.length(longestKanaLabel))
+        assertEquals(listOf("ﾞ", "ｶ"), PlanChars.graphemes("ﾞｶ"), "a leading mark has nothing to join")
+    }
+
+    @Test
     fun renderRoundTrips() {
         val everyStep = PilotPlan(listOf(
             Step.Home, Step.Open(listOf("設定", "App Store")), Step.Tap(listOf("Ｂａｔｔｅｒｙ　１００％", "a  b", "1. Battery", "END")),

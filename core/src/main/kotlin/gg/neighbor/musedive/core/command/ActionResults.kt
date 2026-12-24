@@ -39,11 +39,12 @@ internal class ActionResults(
     suspend fun signature(): Int? = readable()?.let(TreeSignature::of)
 
     /**
-     * With [since] matching the last reported fingerprint, the result carries the observe diff (added/changed with
-     * new-list indices, removed old indices, scrolled dy) instead of the full `texts` — the biggest token saving,
-     * since every action otherwise re-reports the whole screen. Without [since] the iPhone shape is unchanged
-     * (full `texts`), plus the new `fingerprint` to pass as `since` next time. Either way the post-action state
-     * becomes the remembered report.
+     * With [since] (the fingerprint of the last report), the result describes the screen as `phone.observe` does:
+     * `changed: false`, a diff, or — when that report is not the one held, carried no ids, or the diff would be
+     * larger than the list — the full `elements`. Never `texts`: an agent that passes `since` works with element
+     * ids. This is the biggest token saving, since every action otherwise re-reports the whole screen. Without
+     * [since] the iPhone shape is unchanged (full `texts`), plus the `fingerprint` to pass as `since` next time.
+     * Either way the post-action state becomes the remembered report.
      */
     suspend fun finish(
         startMs: Long,
@@ -63,27 +64,7 @@ internal class ActionResults(
         val snap = readable()
         val payload = LinkedHashMap(fields)
         if (snap != null) {
-            val fingerprint = ScreenState.fingerprint(snap)
-            payload["fingerprint"] = JsonPrimitive(fingerprint)
-            val previous = store.held
-            val diff = if (since != null && previous != null && previous.fingerprint == since && since != fingerprint) {
-                ScreenState.diff(previous.snapshot, snap).takeIf { it.entries * 2 <= snap.observeItems.size }
-            } else null
-            when {
-                since != null && since == fingerprint -> payload["changed"] = JsonPrimitive(false)
-                diff != null -> {
-                    payload["changed"] = JsonPrimitive(true)
-                    payload["diff"] = JsonPrimitive(true)
-                    payload["added"] = ScreenState.indexed(diff.added)
-                    if (diff.changed.isNotEmpty()) payload["changed_elements"] = ScreenState.indexed(diff.changed)
-                    payload["removed"] = kotlinx.serialization.json.JsonArray(diff.removed.map { JsonPrimitive(it) })
-                    diff.scrolledDy?.let {
-                        payload["scrolled"] = JsonObject(mapOf("dy" to JsonPrimitive(it)))
-                    }
-                }
-                else -> payload["texts"] = ScreenItems.toJson(snap.items)
-            }
-            store.remember(snap, fingerprint)
+            store.report(payload, snap, since, textsWithoutSince = true)
         } else {
             payload["texts"] = ScreenItems.toJson(emptyList())
         }
