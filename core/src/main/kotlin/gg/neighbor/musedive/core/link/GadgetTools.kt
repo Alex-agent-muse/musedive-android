@@ -32,12 +32,23 @@ object GadgetTools {
                 param("include_image", "boolean", "Include jpeg-base64 in payload (default true). Android 11 or later; otherwise image_unavailable says why.")
                 param("upload", "boolean", "Also upload JPEG to $SCREEN_UPLOAD_PATH (default true).")
             })
+        tool("phone.observe",
+            "Read the locally preprocessed screen state without any image: indexed elements (i, text, role, x, y centre " +
+                "to tap, w, h, clickable/scrollable/editable/focused/checked/selected flags) and a state fingerprint. " +
+                "Pass the last fingerprint as since: unchanged screens return changed=false with no elements, changed " +
+                "ones return only added/removed elements (diff=true). Prefer this over phone.screen; request an image " +
+                "only for icons or pictures the tree cannot describe.", 30000,
+            optional = {
+                param("since", "string", "Fingerprint from the previous phone.observe (or phone.screen) report.")
+                param("full", "boolean", "Always return the full element list (default false).")
+            })
         tool("phone.tap", "Tap a point (x, y) in dp or an exact or partial screen text label.$RESULT", 45000,
             optional = {
                 param("x", "number", "Horizontal coordinate in dp (0..width, e.g. 0..411).")
                 param("y", "number", "Vertical coordinate in dp (0..height, e.g. 0..914).")
                 param("label", "string", "Visible text label to locate and tap instead of x,y.")
                 param("index", "integer", "0-based match index when multiple labels match (default 0).")
+                param("element_index", "integer", "Index i from the last full phone.observe report; fails if that element is no longer on screen.")
                 param("double", "boolean", "Double-tap instead of single tap (default false).")
                 param("long_press_ms", "integer", "Long-press duration in ms (100..2000).")
                 param("wait_s", "number", "Fixed delay in seconds (0.1-5); omit to wait until the screen settles (recommended).")

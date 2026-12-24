@@ -52,6 +52,18 @@ MuseDive 没有自己的服务器。它以 gadget「MuseDive Android」的身份
   {"text": "Search", "x": 205, "y": 120, "w": 300, "h": 48, "editable": true, "hint": true}]}}
 ```
 
+### `phone.observe`（30 s，仅 Android）
+
+本地预处理后的屏幕状态，永不带图像。参数：`since`（string，上一次 `phone.observe`/`phone.screen` 报告的
+fingerprint）、`full`（boolean，默认 false）。载荷：`width`、`height`（dp）、`fingerprint`、`changed`、
+`package`、键盘显示时的 `keyboard_visible`，以及三者之一：`elements`（完整列表
+`{i, text?, role?, x, y, w, h, clickable?, scrollable?, editable?, focused?, checked?, selected?, enabled?,
+hint?, password?}`，含无文字的可点/可滚动控件）、无列表（`since` 与当前 fingerprint 相同，`changed: false`）、
+或带 `diff: true` 的 `added`/`removed`（索引为各自列表内的位置）。把 fingerprint 以 `since` 传回，未变化的
+屏幕几乎零成本，变化的只付 diff。`phone.tap` 接受 `element_index`（上一次完整 observe 的 `i`），元素已离开
+屏幕时报错。`phone.screen` 载荷也带 `fingerprint`，其 `texts` 条目可带 `clickable`、`scrollable`、
+`enabled: false` 与 `role`。
+
 ### `camera.capture` (30 s)
 
 参数：`quality`（number 0.3–0.85，默认 0.65）。载荷：`format`、`data_base64`、`width`、`height`（像素，

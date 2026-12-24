@@ -58,6 +58,19 @@ The uploaded screenshot stays in the VM until the next one replaces it.
   {"text": "Search", "x": 205, "y": 120, "w": 300, "h": 48, "editable": true, "hint": true}]}}
 ```
 
+### `phone.observe` (30 s, Android only)
+
+Locally preprocessed screen state, never an image. Params: `since` (string, fingerprint from the previous
+`phone.observe`/`phone.screen` report), `full` (boolean, default false). Payload: `width`, `height` (dp),
+`fingerprint`, `changed`, `package`, `keyboard_visible` when true, and one of: `elements` (full list of
+`{i, text?, role?, x, y, w, h, clickable?, scrollable?, editable?, focused?, checked?, selected?, enabled?,
+hint?, password?}`, including unlabelled clickable/scrollable widgets), nothing (when `since` equals the current
+fingerprint, `changed: false`), or `added`/`removed` with `diff: true` (indexes are within each list). Passing
+`since` back makes an unchanged screen cost almost nothing and a changed one cost only the diff. `phone.tap`
+accepts `element_index` (the `i` from the last full observe) and fails if that element left the screen.
+`phone.screen` payloads also carry `fingerprint`, and its `texts` entries may add `clickable`, `scrollable`,
+`enabled: false` and `role`.
+
 ### `camera.capture` (30 s)
 
 Params: `quality` (number 0.3–0.85, default 0.65). Payload: `format`, `data_base64`, `width`, `height` (pixels,

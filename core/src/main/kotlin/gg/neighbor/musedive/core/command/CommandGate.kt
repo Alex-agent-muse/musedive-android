@@ -73,7 +73,7 @@ class CommandGate {
 /** How long each command may wait in line (the iPhone's `PhoneCommand.queueLimit`, Android's longest runs). */
 object CommandLimits {
     private val longestRunS = mapOf(
-        "phone.tap" to 6.0, "phone.key" to 4.0, "phone.swipe" to 5.0, "phone.back" to 5.0, "phone.screen" to 8.0,
+        "phone.tap" to 6.0, "phone.key" to 4.0, "phone.swipe" to 5.0, "phone.back" to 5.0, "phone.screen" to 8.0, "phone.observe" to 4.0,
         "camera.capture" to 4.0, "phone.type" to 12.0, "phone.home" to 6.0, "phone.open" to 14.0, "phone.run" to 60.0,
     )
 

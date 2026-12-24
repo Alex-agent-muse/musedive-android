@@ -71,7 +71,7 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             node.isEditable && (showingHint || hintText.isNotBlank()) -> (hintText.ifBlank { node.text?.toString().orEmpty() }) to true
             else -> node.contentDescription?.toString().orEmpty() to false
         }
-        if (text.isBlank()) return null
+        if (text.isBlank() && !node.isClickable && !node.isScrollable) return null
         val box = Rect().also(node::getBoundsInScreen)
         if (!box.intersect(window)) return null
         if (above.any { it.contains(box.centerX(), box.centerY()) }) return null
@@ -88,6 +88,10 @@ class ScreenTreeReader(private val service: AccessibilityService, private val di
             selected = node.isSelected,
             hint = hint,
             password = password,
+            clickable = node.isClickable,
+            scrollable = node.isScrollable,
+            enabled = node.isEnabled,
+            role = node.className?.toString()?.substringAfterLast('.')?.takeIf { it.isNotBlank() },
             ref = node,
             app = scope.app,
         )

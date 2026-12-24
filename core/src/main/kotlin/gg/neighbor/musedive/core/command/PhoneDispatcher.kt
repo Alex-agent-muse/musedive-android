@@ -109,6 +109,7 @@ class PhoneDispatcher(
 
     private suspend fun perform(command: String, p: Params, arrived: Long): JsonObject = when (command) {
         "phone.screen" -> screens.screen(p)
+        "phone.observe" -> screens.observe(p)
         "camera.capture" -> screens.capture(p)
         "phone.tap" -> actions.tap(p)
         "phone.type" -> typing.run(p)

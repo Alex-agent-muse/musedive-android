@@ -22,6 +22,11 @@ data class ScreenItem(
     val selected: Boolean = false,
     val hint: Boolean = false,
     val password: Boolean = false,
+    val clickable: Boolean = false,
+    val scrollable: Boolean = false,
+    val enabled: Boolean = true,
+    /** Short widget class (Button, EditText, RecyclerView…), when known. */
+    val role: String? = null,
     val ref: Any? = null,
     /** The package of the window the text is in, when known. */
     val app: String? = null,
@@ -54,7 +59,7 @@ object ScreenItems {
         val cleaned = raw.mapNotNull { clip(it, width, height) }
             .map { if (it.password) it.copy(text = PASSWORD_TEXT) else it }
             .map { it.copy(text = shortened(it.text.trim())) }
-            .filter { it.text.isNotEmpty() }
+            .filter { it.text.isNotEmpty() || it.clickable || it.scrollable }
         return ordered(withoutRepeats(cleaned), height).take(MAX_ITEMS)
     }
 
@@ -72,6 +77,10 @@ object ScreenItems {
         if (item.selected) put("selected", JsonPrimitive(true))
         if (item.hint) put("hint", JsonPrimitive(true))
         if (item.password) put("password", JsonPrimitive(true))
+        if (item.clickable) put("clickable", JsonPrimitive(true))
+        if (item.scrollable) put("scrollable", JsonPrimitive(true))
+        if (!item.enabled) put("enabled", JsonPrimitive(false))
+        item.role?.let { put("role", JsonPrimitive(it)) }
     }
 
     private fun shortened(text: String) = if (text.length > MAX_CHARS) text.take(MAX_CHARS - 1) + "…" else text

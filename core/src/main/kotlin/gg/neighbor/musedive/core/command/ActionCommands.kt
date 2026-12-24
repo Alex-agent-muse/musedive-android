@@ -24,7 +24,15 @@ internal class ActionCommands(
     suspend fun tap(p: Params, focus: Boolean = false): JsonObject {
         val snap = results.readable() ?: return fail("could not read screen for label")
         var target: ScreenItem? = null
-        val raw: Point = p.label()?.let { label ->
+        val raw: Point = p.int("element_index")?.let { elementIndex ->
+            val reported = ScreenStateStore.last?.items?.getOrNull(elementIndex)
+                ?: return fail("element_index $elementIndex is not in the last phone.observe report")
+            // The report may be stale: only tap if the same element is still on screen, at its current position.
+            val hit = snap.items.firstOrNull { ScreenState.key(it) == ScreenState.key(reported) }
+                ?: return fail("element $elementIndex is no longer on screen; call phone.observe again")
+            target = hit
+            Point(hit.centerX, hit.centerY)
+        } ?: p.label()?.let { label ->
             val found = ScreenText.matches(snap.items, label)
             val index = (p.int("index") ?: 0).coerceAtLeast(0)
             val hit = found.getOrNull(index) ?: return fail("label not found on screen: $label")

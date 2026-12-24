@@ -76,7 +76,7 @@ class WorkCue {
         const val LONGEST_WAIT_S = 30.0
 
         /** Reading the screen alone is not a job; acting is. */
-        fun isJob(command: String) = command.startsWith("phone.") && command != "phone.screen"
+        fun isJob(command: String) = command.startsWith("phone.") && command != "phone.screen" && command != "phone.observe"
 
         /** The owner is already giving the next instruction while preparing or listening: no sound then. */
         fun maySound(phase: TalkPhase) = phase != TalkPhase.PREPARING && phase != TalkPhase.LISTENING

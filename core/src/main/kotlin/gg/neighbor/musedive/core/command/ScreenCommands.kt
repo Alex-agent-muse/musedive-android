@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** `phone.screen`, `camera.capture` and `device.health`. */
+/** `phone.screen`, `phone.observe`, `camera.capture` and `device.health`. */
 internal class ScreenCommands(
     private val phone: PhoneActions,
     private val results: ActionResults,
@@ -26,6 +26,7 @@ internal class ScreenCommands(
             "width" to JsonPrimitive(snap.width.roundToInt()),
             "height" to JsonPrimitive(snap.height.roundToInt()),
             "texts" to ScreenItems.toJson(snap.items),
+            "fingerprint" to JsonPrimitive(ScreenState.fingerprint(snap)),
         )
         if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
         val inline = p.flag("include_image") != false
@@ -42,6 +43,42 @@ internal class ScreenCommands(
                 is Screenshot.Unavailable -> payload["image_unavailable"] = JsonPrimitive(shot.reason)
             }
         }
+        return LinkResult.ok(JsonObject(payload))
+    }
+
+    /**
+     * `phone.observe`: the locally preprocessed screen state, never an image. With `since` set to the fingerprint
+     * of the last report, an unchanged screen answers with no element list, and a changed one with only the
+     * added/removed elements when that report is still the one held locally; otherwise the full indexed list.
+     * `full=true` forces the full list. The report is remembered for the next diff and for `phone.tap`
+     * `element_index`.
+     */
+    suspend fun observe(p: Params): JsonObject {
+        val snap = results.readable() ?: return fail("could not read the screen")
+        val fingerprint = ScreenState.fingerprint(snap)
+        val since = p.string("since")?.trim()?.ifEmpty { null }
+        val payload = linkedMapOf<String, JsonElement>(
+            "width" to JsonPrimitive(snap.width.roundToInt()),
+            "height" to JsonPrimitive(snap.height.roundToInt()),
+            "fingerprint" to JsonPrimitive(fingerprint),
+            "changed" to JsonPrimitive(since == null || since != fingerprint),
+        )
+        snap.packageName?.let { payload["package"] = JsonPrimitive(it) }
+        if (snap.keyboardVisible) payload["keyboard_visible"] = JsonPrimitive(true)
+        val previous = ScreenStateStore.last
+        when {
+            p.flag("full") == true || since == null -> payload["elements"] = ScreenState.elements(snap.items)
+            since == fingerprint -> Unit // Unchanged: the fingerprint alone is the whole report.
+            previous != null && ScreenStateStore.lastFingerprint == since -> {
+                val diff = ScreenState.diff(previous, snap)
+                payload["added"] = ScreenState.elements(diff.added)
+                payload["removed"] = ScreenState.elements(diff.removed)
+                // Indexes in a diff are positions within added/removed, not the full list; say so.
+                payload["diff"] = JsonPrimitive(true)
+            }
+            else -> payload["elements"] = ScreenState.elements(snap.items)
+        }
+        ScreenStateStore.remember(snap, fingerprint)
         return LinkResult.ok(JsonObject(payload))
     }
 
