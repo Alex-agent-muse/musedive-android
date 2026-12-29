@@ -40,11 +40,11 @@ class PhoneDispatcherTest {
     @Test fun verifiedActionsSkipTheFirstChangeTimeout() = runTest {
         val start = clock.now
         assertTrue(dispatcher.handle("phone.open", params("name" to "Chrome")).ok())
-        assertEquals(250L, clock.now - start)
+        assertEquals(150L, clock.now - start)
         phone.field = TextField("", -1, -1)
         val typing = clock.now
         assertTrue(dispatcher.handle("phone.type", params("text" to "Hello")).ok())
-        assertTrue(clock.now - typing <= 250L)
+        assertTrue(clock.now - typing <= 150L)
     }
 
     @Test
