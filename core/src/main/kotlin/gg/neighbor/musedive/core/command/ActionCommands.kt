@@ -82,7 +82,7 @@ internal class ActionCommands(
             Settle.waitForQuiet(phone, clock, start)
             return LinkResult.ok(JsonObject(fields))
         }
-        return results.finish(start, before, fields, fixedMs, since = sinceOf(p))
+        return results.finish(start, before, fields, fixedMs, since = sinceOf(p), image = p.flag("include_image") == true)
     }
 
     suspend fun key(p: Params): JsonObject {
@@ -119,7 +119,7 @@ internal class ActionCommands(
         if (!phone.swipe(from.x, from.y, to.x, to.y, SwipeGeometry.durationMs(p.int("speed")))) {
             return fail("swipe failed: the gesture could not be delivered")
         }
-        return results.finish(start, before, since = sinceOf(p))
+        return results.finish(start, before, since = sinceOf(p), image = p.flag("include_image") == true)
     }
 
     suspend fun back(): JsonObject {

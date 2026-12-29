@@ -55,6 +55,7 @@ object GadgetTools {
                 param("double", "boolean", "Double-tap instead of single tap (default false).")
                 param("long_press_ms", "integer", "Long-press duration in ms (100..2000).")
                 param("wait_s", "number", "Fixed delay in seconds (0.1-5); omit to wait until the screen settles (recommended).")
+                param("include_image", "boolean", "Include the post-action screenshot (jpeg-base64) in the result; saves a separate phone.screen call. Use for games/visual screens.")
             })
         tool("phone.type",
             "Type in the focused field, or give x,y or label with optional index to tap the field first. Use enter=true to type and " +
@@ -86,6 +87,7 @@ object GadgetTools {
                 param("to_x", "number", "End x in dp.")
                 param("to_y", "number", "End y in dp.")
                 param("speed", "integer", "Gesture speed 1..40 (default 12).")
+                param("include_image", "boolean", "Include the post-action screenshot (jpeg-base64) in the result; saves a separate phone.screen call. Use for games/visual screens.")
                 param("since", "string", "Last report fingerprint: result carries the diff or elements instead of texts.")
             })
         tool("phone.open", "Open an installed app by its launcher name or package name.$RESULT", 45000,
